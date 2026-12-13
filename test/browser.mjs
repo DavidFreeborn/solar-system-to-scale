@@ -23,6 +23,7 @@ try{
  p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
  if(!remote)await p.route('https://solar.test/**',route=>{
     const f=new URL(route.request().url()).pathname.slice(1)||'index.html'
+    if(f==='analytics-consent.js'&&process.env.SOLAR_DIR)return route.fulfill({path:resolve(directory,'../../analytics-consent.js')})
     const path=resolve(directory,f)
     assert(!relative(directory,path).startsWith('..'))
     return route.fulfill({path})
@@ -116,6 +117,10 @@ try{
  await click('#find');await p.fill('#query','Saturn');await p.keyboard.press('Enter')
  await ready('saturn');await shot('saturn')
  await p.emulateMedia({reducedMotion:'reduce'})
+ if(await p.locator('#site-analytics-consent').count()){
+   await click('#site-analytics-consent .settings')
+   await click('#site-analytics-consent #close')
+ }
  await click('#methods')
  await p.locator('#about article a').last().scrollIntoViewIfNeeded()
  await p.keyboard.press('Escape')
@@ -124,6 +129,10 @@ try{
    for(const id of ['earth','system','satellites']){
      await go(id);await measure(id)
      if(width===390||id==='earth')await shot(width+'-'+id)
+   }
+   if(await p.locator('#site-analytics-consent').count()){
+     await click('#site-analytics-consent .settings')
+     await click('#site-analytics-consent #close')
    }
    await p.tap('#find');await p.fill('#query','Triton');await p.tap('#results [data-go=triton]');await ready('triton')
    await click('#options');await click('.openMethods:visible');await p.keyboard.press('Escape')
