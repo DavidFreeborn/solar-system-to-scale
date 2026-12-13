@@ -24,7 +24,7 @@ export const events=[
     ['neptune89','Voyager 2 approaches Neptune','1989-08-25T02:00','neptune','voyager2',36,60],
     ['gaspra91','Galileo passes Gaspra','1991-10-29T22:36','gaspra','galileo',1,10],
     ['ida93','Galileo passes Ida','1993-08-28T16:52','ida','galileo',2.8,10],
-    ['cassini04','Cassini reaches Saturn','2004-07-01T00:45','saturn','cassini',85,60],
+    ['cassini04','Cassini reaches Saturn','2004-07-01T00:35','saturn','cassini',85,60],
     ['lutetia10','Rosetta passes Lutetia','2010-07-10T15:43','lutetia','rosetta',4,10],
     ['vesta11','Dawn at Vesta','2011-07-17T12:00','vesta','dawn',3,600],
     ['pluto15','New Horizons approaches Pluto','2015-07-14T11:32','pluto','horizons',12,10],

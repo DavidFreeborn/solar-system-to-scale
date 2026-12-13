@@ -66,7 +66,9 @@ export function programme(row){
   }
   const [span,sibling,pace]=encounters[key]
   const craft=byId[from].name,body=byId[id].name
-  const target=object=>sight(object,byId[object].name,from,object,object===id?angle:0,
+  const target=object=>object==='titan'&&key==='cassini04'?
+    sight('titan','Titan',from,object,0,'From Cassini, watch Saturn’s rings pass in front of Titan.',{trackSize:true,speed:60}):
+    sight(object,byId[object].name,from,object,object===id?angle:0,
     byId[object].name+' as seen from '+craft+'.',{trackSize:true})
   const path=chart('path','Flight path',id,[id,from],craft+'’s path relative to '+body+'. The marker shows its position now.',{probe:from})
   const probe={key:'spacecraft',label:'Spacecraft',id:from,note:craft+' · The orientation and instrument positions are illustrative.'}

@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {byId,locate,positionAt,lightTime,sun,DEG} from '../src/space.js'
+import {byId,locate,positionAt,lightTime,sun,DEG,frame,vector} from '../src/space.js'
 import {events,moments} from '../src/events.js'
 import {programme,encounterTrack,eventHash,updateShadowCentre} from '../src/eventViews.js'
 import {shadowRadius} from '../src/eventLines.js'
+import {ranges} from '../src/rings.js'
 import {rates} from '../src/rates.js'
 import {visibleFraction} from '../src/sky/photometry.js'
 
@@ -80,4 +81,22 @@ test('Transit windows include the approaches and departures on either side of th
 test('Jupiter and Saturn fit together in the Earth view at conjunction',()=>{
   const p=all.find(p=>p.key==='conjunction'),dir=b=>positionAt(b,p.time).sub(positionAt(byId.earth,p.time))
   assert(dir(byId.jupiter).angleTo(dir(byId.saturn))/DEG<p.views[0].angle*.6)
+})
+test('The line of sight from Cassini to Titan starts clear of the rings and crosses them during playback',()=>{
+  const p=all.find(p=>p.key==='cassini04')
+  const {saturn,titan,cassini}=byId
+  const [[inner,outer]]=ranges.saturn
+  function crossing(t){
+    locate(t)
+    lightTime(cassini,t)
+    const eye=cassini.pos.clone().sub(saturn.pos)
+    const ray=titan.pos.clone().sub(cassini.pos)
+    const normal=vector(0,1,0).applyQuaternion(frame(saturn,saturn.emission))
+    const f=-eye.dot(normal)/ray.dot(normal)
+    assert(f>0&&f<1)
+    return eye.addScaledVector(ray,f).length()
+  }
+  assert(crossing(p.time)>outer)
+  const during=crossing(p.time+10/1440)
+  assert(during>inner&&during<outer)
 })
