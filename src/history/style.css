@@ -1,0 +1,104 @@
+#hist{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;height:100dvh;max-height:none;max-width:none;background:#050912;color:var(--ink);overflow:hidden;--hist-pad:clamp(16px,2vw,32px)}
+#hist[open],#hist .hist-content,#hist-list{display:flex;flex-direction:column}
+#hist .hist-top,#hist .hist-body,#hist-picker,#hist .hist-time,#hist .hist-tools,#hist .hist-row,#hist-scale{display:flex;align-items:center}
+#hist .hist-top{padding:0 var(--hist-pad);border-bottom:1px solid var(--edge);background:#090e17;min-height:64px;justify-content:space-between;gap:12px}
+#hist-heading{font:400 27px/1 var(--tool-serif)}
+#hist-date{display:none}
+#hist-exit,#hist-notes{color:var(--soft)}
+#hist-exit:hover,#hist-notes:hover{color:var(--accent)}
+#hist .hist-body{align-items:stretch;min-height:0;flex:1}
+#hist-list{width:clamp(235px,21vw,310px);flex:none;overflow:auto;border-right:1px solid var(--edge);background:#090e17;padding:10px 0}
+#hist-list button{color:#cbd5e6;align-items:flex-start;text-align:left;flex-direction:column;gap:2px;flex:1 0 54px;max-height:84px;padding:5px var(--hist-pad);border-radius:0;border-left:3px solid transparent}
+#hist-list button span{font:400 clamp(17px,1.44vw,22px)/1.05 var(--tool-serif)}
+#hist-list small,#hist .hist-date{color:var(--soft);font:12px/1.3 var(--tool-sans)}
+#hist-list button[aria-current=true]{border-color:var(--accent);color:var(--accent);background:linear-gradient(90deg,#f1d29a15,#f1d29a05)}
+#hist-list button:hover{color:var(--accent);background:#ffffff0a}
+#hist .hist-content{min-width:0;flex:1;background:radial-gradient(ellipse at center,#101a2a,#060a12 70%)}
+#hist-picker{display:none}
+#hist-intro{text-align:center;padding:clamp(14px,2.4vh,28px) 16px 0}
+#hist-title{font:400 clamp(26px,2.8vw,46px)/1.08 var(--tool-serif);text-wrap:balance}
+#hist-caption{max-width:620px;margin:6px auto;color:#c3cede;line-height:1.42;text-wrap:balance}
+#hist .hist-stage{position:relative;flex:1;min-height:0}
+#hist-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
+#hist-canvas:active{cursor:grabbing}
+#hist .hist-tools{justify-content:center;gap:20px;padding:6px var(--hist-pad) 16px}
+#hist select{background:#0b1220;color:var(--ink);border:1px solid var(--edge);padding:0 9px;width:auto;min-width:0;max-width:100%}
+#hist option{background:#101826}
+#hist #hist-view{min-height:42px}
+#hist-tabs{display:none}
+@media(min-width:700px) and (min-height:551px){
+  #hist-tabs:not(:empty){display:flex;border:1px solid var(--edge);border-radius:2px}
+  #hist-tabs:not(:empty)+select{display:none}
+  #hist-tabs button{padding:0 12px;min-height:40px;color:var(--soft)}
+  #hist-tabs button+button{border-left:1px solid var(--edge)}
+  #hist-tabs button[aria-pressed=true]{background:#f1d29a15;color:var(--accent)}
+  #hist-tabs button:hover{color:var(--accent)}
+}
+#hist-labels{color:var(--soft);gap:7px;flex-shrink:0}
+#hist-labels:before{content:'';width:12px;height:12px;border:1px solid #8290a2;border-radius:2px;background:transparent}
+#hist-labels[aria-pressed=true]{color:var(--accent)}
+#hist-labels[aria-pressed=true]:before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px #090e17}
+#hist-scale{background:#090e16db;border:1px solid var(--edge);border-radius:2px}
+#hist-scale button{min-width:40px}
+#hist-fit{border-inline:1px solid var(--edge)}
+#hist .hist-time{padding:6px var(--hist-pad) max(6px,env(safe-area-inset-bottom));min-height:63px;gap:10px;background:#090e17;border-top:1px solid var(--edge);font-variant-numeric:tabular-nums}
+#hist-play{color:var(--accent)}
+#hist #hist-time{accent-color:var(--accent);flex:1;min-width:45px;height:40px;cursor:pointer;margin:0 8px;padding:0;background:none;border:0}
+#hist-when{white-space:nowrap;text-align:center;min-width:99px}
+#hist #hist-rate{min-width:95px}
+#hist-info{width:min(520px,95%);background:#0c1320;line-height:1.55;padding:20px 24px 26px}
+#hist .hist-row{justify-content:space-between;gap:12px}
+#hist-info h2{font-size:28px;line-height:1}
+#hist-info h3{margin:0;font-size:22px}
+#hist-info p{color:#c9d4e3}
+#hist-info .hist-date{font-size:14px;color:var(--accent);margin:0 0 16px}
+#hist-info .hist-caveat{padding-top:14px;border-top:1px solid var(--edge);font-size:13px;color:var(--soft)}
+#hist-info a{display:block;padding:6px 0}
+@media(max-width:900px){
+  #hist-list{display:none}
+  #hist .hist-top{min-height:52px}
+  #hist-picker{display:flex;justify-content:center;gap:8px;padding:10px 12px 0}
+  #hist #hist-model{padding:0 8px;max-width:min(390px,calc(100% - 94px));text-overflow:ellipsis}
+  #hist-intro{padding-top:12px}
+  #hist .hist-tools{padding-bottom:10px}
+  #hist-heading{position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}
+  #hist-date{display:block;color:var(--accent);font-size:13px;text-align:center}
+}
+@media(max-width:650px){
+  #hist .hist-top{padding-inline:14px}
+  #hist .hist-time{min-height:53px;padding-inline:8px;gap:2px}
+  #hist-time{margin-inline:3px!important}
+  #hist-when{font-size:13px;min-width:84px}
+  #hist #hist-rate{min-width:77px;padding-inline:4px}
+  #hist .hist-tools{gap:12px;padding-inline:12px}
+  #hist #hist-view{padding:0 4px;text-overflow:ellipsis}
+  #hist-scale button{min-width:36px}
+  #hist-caption{font-size:13px;margin-block:5px 0}
+}
+@media(max-width:455px){
+  #hist-notes span{display:none}
+  #hist .hist-top{display:grid;grid-template-columns:auto 1fr auto}
+  #hist-exit{white-space:nowrap}
+  #hist-date{margin-right:min(9vw,35px)}
+}
+@media(max-width:370px){
+  #hist .hist-tools{gap:7px;padding-inline:8px}
+  #hist-labels{gap:4px}
+  #hist-scale button{min-width:32px}
+  #hist .hist-time{padding-inline:4px}
+}
+@media(max-height:550px) and (orientation:landscape){
+  #hist .hist-top{min-height:42px}
+  #hist .hist-content{display:grid;grid-template-columns:minmax(275px,37%) 1fr;grid-template-rows:auto 1fr auto auto}
+  #hist-picker{grid-area:1/1;align-self:start;padding:4px 5px 0;gap:0}
+  #hist-intro{grid-area:2/1;align-self:center;padding:4px 12px 0}
+  #hist-title{font-size:22px}
+  #hist-caption{font-size:13px;line-height:1.28;margin-block:3px}
+  #hist .hist-stage{grid-area:1/2/4/3}
+  #hist .hist-tools{grid-area:3/1;gap:6px;padding:4px 6px}
+  #hist .hist-time{grid-area:4/1/5/3;min-height:42px;padding-block:1px}
+  #hist-scale button{min-width:30px}
+  #hist button,#hist select,#hist #hist-view,#hist #hist-time{min-height:34px;height:34px}
+  #hist #hist-model{max-width:calc(100% - 78px)}
+  #hist #hist-view{padding-inline:3px;text-overflow:ellipsis}
+}

@@ -3,9 +3,12 @@ import {planets, planetPosition} from './planets.js'
 import {moons, moonPosition, barycentricOffset} from './moons.js'
 import {craft, craftPosition} from './craft.js'
 
+import {missions,available,probePosition} from './missions.js'
+import {minors,minorPosition} from './minor/index.js'
+const extra=new Set(minors.map(b=>b.id))
 export const AU = 149597870.7
 export const sun = {id:'sun', name:'Sun', r:695700, ra:286.13, dec:63.87, w0:84.176, wRate:14.1844, kind:'star'}
-export const all = [sun, ...planets, ...moons.map(m=>({...m,kind:'moon'})), ...craft.map(c=>({...c,kind:'craft'}))]
+export const all = [sun, ...planets, ...minors, ...missions, ...moons.map(m=>({...m,kind:'moon'})), ...craft.map(c=>({...c,kind:'craft',start:c.epochJD-3,end:c.epochJD+3}))]
 export const byId = Object.fromEntries(all.map(b=>[b.id,b]))
 export const major = 'mercury venus earth mars jupiter saturn uranus neptune'.split(' ')
 export const family = id=>all.filter(b=>b.parent===id).sort((a,b)=>a.a-b.a)
@@ -19,11 +22,13 @@ export const clamp=(x,lo,hi)=>Math.max(lo,Math.min(hi,x))
 
 export function relative(b,jd) {
   if(b===sun) return vector()
-  const fn=b.kind==='craft'?craftPosition:b.kind==='moon'?moonPosition:planetPosition
+  const fn=b.mission?probePosition:extra.has(b.id)?minorPosition:b.kind==='craft'?craftPosition:b.kind==='moon'?moonPosition:planetPosition
   return vector(...fn(b.id,jd))
 }
 export function locate(jd) {
   for(const b of all){
+    b.emission=jd
+    b.missing=!available(b,jd)
     b.rel=relative(b,jd)
     if(b.parent==='sun') b.rel.add(vector(...barycentricOffset(b.id,jd)))
     b.pos=b.rel.clone()
@@ -36,9 +41,33 @@ export function pole(ra,dec) {
   return vector(Math.cos(a)*Math.cos(d),Math.sin(a)*Math.cos(d),Math.sin(d)).applyAxisAngle(vector(1),-23.439291111*DEG)
 }
 const spin={hyperion:13,phoebe:9.2735/24,nix:1.829,hydra:0.4295}
+// Apparent directions for an observer. Hold the observer at reception time.
+// Iterate the flight time from the emission position in the heliocentric frame.
+function positionAt(b,jd){
+  const p=relative(b,jd)
+  if(b.parent==='sun')return p.add(vector(...barycentricOffset(b.id,jd)))
+  return b.parent?p.add(positionAt(byId[b.parent],jd)):p
+}
+export function lightTime(from,jd){
+  for(const b of all){
+    if(from===b||b.missing||b===sun)continue
+    let t=jd
+    for(let i=0;i<2;i++){
+      t=jd-b.pos.distanceTo(from.pos)/25902068371.2
+      b.pos=positionAt(b,t)
+    }
+    b.missing=!available(b,t)
+    b.emission=t
+    if(b.parent!=='sun')b.rel=relative(b,t)
+  }
+}
 export function frame(b,jd) {
   let axis,prime
-  if(b.kind==='moon'||b.kind==='craft'){
+  if(b.mission){
+    // Keep the display orientation stable across gaps and end points.
+    prime=b.rel.clone().normalize().negate()
+    axis=prime.clone().cross(north).normalize()
+  }else if(b.kind==='moon'||b.kind==='craft'){
     prime=b.rel.clone().normalize().negate()
     axis=b.rel.clone().cross(relative(b,jd+b.period*.001)).normalize()
     if(spin[b.id])prime.applyAxisAngle(axis,2*Math.PI*((jd-2451545)*(1/spin[b.id]-1/b.period)%1))

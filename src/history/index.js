@@ -1,0 +1,251 @@
+import { models } from './models.js'
+import { draw } from './draw.js'
+
+const icon = d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
+const prev=icon('M15 5l-7 7 7 7'), next=icon('M9 5l7 7-7 7')
+const play=icon('M7 4l12 8-12 8z'), pause=icon('M8 5v14M16 5v14')
+const fit=icon('M4 9V4h5M15 4h5v5m0 6v5h-5M9 20H4v-5')
+const markup=`
+  <div class="hist-top">
+    <button id="hist-exit">${icon('M20 12H4m7-7-7 7 7 7')}<span>Modern view</span></button>
+    <span id="hist-heading">Historical models</span>
+    <span id="hist-date"></span>
+    <button id="hist-notes" aria-label="Model and sources">${icon('M12 22a10 10 0 1 1 0-20 10 10 0 1 1 0 20M12 11v6M12 7v.3')}<span>Model &amp; sources</span></button>
+  </div>
+  <div class="hist-body">
+    <nav id="hist-list" aria-label="Historical models">
+      ${models.map((m,i)=>`<button data-index="${i}"><span>${m.name}</span><small>${m.date}</small></button>`).join('')}
+    </nav>
+    <div class="hist-content">
+      <div id="hist-picker">
+        <button id="hist-prev" aria-label="Previous model">${prev}</button>
+        <select id="hist-model" aria-label="Historical model">${models.map((m,i)=>`<option value="${i}">${m.name}</option>`).join('')}</select>
+        <button id="hist-next" aria-label="Next model">${next}</button>
+      </div>
+      <div id="hist-intro" aria-live="polite"><h2 id="hist-title"></h2><p id="hist-caption"></p></div>
+      <div class="hist-stage">
+        <canvas id="hist-canvas" role="img" aria-labelledby="hist-title" aria-describedby="hist-caption"></canvas>
+      </div>
+      <div class="hist-tools">
+        <div id="hist-tabs" role="group" aria-label="Diagram view"></div>
+        <select id="hist-view" aria-label="Diagram view"></select>
+        <button id="hist-labels" aria-pressed="true">Labels</button>
+        <div id="hist-scale">
+          <button id="hist-out" aria-label="Zoom out" title="Zoom out">${icon('M5 12h14')}</button>
+          <button id="hist-fit" aria-label="Reset view" title="Reset view">${fit}</button>
+          <button id="hist-in" aria-label="Zoom in" title="Zoom in">${icon('M5 12h14M12 5v14')}</button>
+        </div>
+      </div>
+      <div class="hist-time">
+        <button id="hist-play"></button>
+        <button id="hist-start" aria-label="Restart" title="Restart">${icon('M4 5v5h5M4 10a8 8 0 1 1 1 7')}</button>
+        <input id="hist-time" type="range" min="0" step="0.01" aria-label="Elapsed days">
+        <span id="hist-when"></span>
+        <select id="hist-rate" aria-label="Playback speed"></select>
+      </div>
+    </div>
+  </div>
+  <dialog id="hist-info" aria-labelledby="hist-info-title">
+    <div class="hist-row"><h2 id="hist-info-title"></h2>
+      <button id="hist-dismiss" aria-label="Close notes">${icon('M6 6l12 12M6 18 18 6')}</button></div>
+    <div id="hist-copy"></div>
+  </dialog>`
+
+let active
+export function closeHistory(){active?.close()}
+
+export function openHistory(key=''){
+  if(active){active.choose(key);return}
+  const dialog=document.createElement('dialog')
+  dialog.id='hist'
+  dialog.setAttribute('aria-labelledby','hist-heading')
+  dialog.innerHTML=markup
+  document.getElementById('app').append(dialog)
+  const $=id=>dialog.querySelector('#hist-'+id)
+  const buttons=[...$('list').querySelectorAll('button')]
+  const canvas=$('canvas'), ctx=canvas.getContext('2d')
+  const field=$('time'),rate=$('rate'),info=$('info')
+  const state={labels:true,mode:0}
+  let model,index,playing=!window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let width=0,height=0,frame=0,last=0,changed=true,start=0
+  const resetView=()=>{Object.assign(state,{zoom:1,dx:0,dy:0,tilt:.38});changed=true}
+  function choose(key){
+    if(info.open)info.close()
+    index=Math.max(0,models.findIndex(m=>m.key===key))
+    model=models[index]
+    Object.assign(state,{key:model.key,value:model.start,mode:0})
+    resetView()
+    buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)))
+    if(dialog.open)buttons[index].scrollIntoView({block:'nearest'})
+    $('model').value=index
+    $('date').textContent=model.date
+    $('title').textContent=model.title
+    $('caption').textContent=model.lines[0]
+    $('view').innerHTML=model.options.map((s,i)=>`<option value="${i}">${s}</option>`).join('')
+    $('tabs').innerHTML=model.options.length>3?'':model.options.map((s,i)=>`<button aria-pressed="${i===0}" data-option="${i}">${s}</button>`).join('')
+    field.setAttribute('aria-label',model.angle?'Angle in degrees':'Elapsed days')
+    rate.innerHTML=[.1,.5,1,2,5,10,-1].map(factor=>{
+      const speed=Math.round(model.speed*factor*1000)/1000
+      return `<option value="${factor}">${speed}${model.angle?'°/s':' d/s'}</option>`
+    }).join('')
+    rate.value='1'
+    start=0
+    $('info-title').textContent=model.name
+    $('copy').innerHTML=`<p class="hist-date">${model.date} · ${model.title}</p>
+      ${model.text.map(s=>'<p>'+s+'</p>').join('')}
+      <p class="hist-caveat">Each diagram isolates part of a historical model. Starting angles are illustrative. The symbols and the Moon’s ring in planetary diagrams are enlarged for visibility.</p>
+      <h3>Sources</h3>${model.refs.map(([title,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`).join('')}`
+    if(location.hash!=='#history/'+model.key){
+      history.replaceState(history.state,'','#history/'+model.key)
+    }
+    last=0
+  }
+  function setPlaying(v){
+    playing=v
+    $('play').innerHTML=v?pause:play
+    $('play').title=v?'Pause':'Play'
+    $('play').setAttribute('aria-label',$('play').title)
+    last=0
+  }
+  function render(now){
+    if(playing && !info.open && !document.hidden){
+      if(last)state.value+=Math.min(.1,(now-last)/1000)*model.speed*Number(rate.value)
+      if(model.angle)state.value=((state.value%360)+360)%360
+      last=now
+      changed=true
+    }else last=0
+    if(changed && width && height){
+      changed=false
+      const value=state.value
+      // Extend the timeline in whole intervals. A wrap of the slider never
+      // changes the positions of the bodies, even for incommensurate periods.
+      if(!model.angle && (value<start||value>start+model.span))start=Math.floor(value/model.span)*model.span
+      field.min=start;field.max=start+model.span;field.value=value
+      const label=model.angle?Math.round(value)+'°':'Day '+(Math.round(value*10)/10).toLocaleString('en-GB')
+      field.setAttribute('aria-valuetext',label)
+      $('when').textContent=label
+      const speed=model.speed*Number(rate.value)
+      rate.title=(Math.round(speed*1000)/1000)+(model.angle?' degrees per second':' days per second')
+      draw(ctx,width,height,state)
+    }
+    frame=requestAnimationFrame(render)
+  }
+  function size(){
+    const dpr=Math.min(devicePixelRatio||1,2)
+    width=canvas.clientWidth;height=canvas.clientHeight
+    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
+    ctx.setTransform(dpr,0,0,dpr,0,0)
+    changed=true
+  }
+  const observer=new ResizeObserver(size)
+  function close(){
+    if(info.open)info.close()
+    if(dialog.open)dialog.close()
+    finish()
+  }
+  function finish(){
+    if(active?.close!==close)return
+    observer.disconnect()
+    cancelAnimationFrame(frame)
+    dialog.remove()
+    active=null
+    window.dispatchEvent(new Event('historyclose'))
+  }
+  $('exit').onclick=close
+  dialog.onclose=finish
+  dialog.oncancel=e=>{e.preventDefault();close()}
+  $('notes').onclick=()=>{info.showModal();info.scrollTop=0}
+  $('dismiss').onclick=()=>info.close()
+  info.onclick=e=>{
+    const r=info.getBoundingClientRect()
+    if(e.target===info && (e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))info.close()
+  }
+  buttons.forEach((b,i)=>b.onclick=()=>choose(models[i].key))
+  $('model').onchange=e=>choose(models[Number(e.target.value)].key)
+  $('next').onclick=()=>choose(models[(index+1)%models.length].key)
+  $('prev').onclick=()=>choose(models[(index+models.length-1)%models.length].key)
+  $('view').onchange=e=>{
+    state.mode=Number(e.target.value)
+    for (const b of $('tabs').children)b.setAttribute('aria-pressed',String(Number(b.dataset.option)===state.mode))
+    $('caption').textContent=model.lines[state.mode]||model.lines[0]
+    resetView()
+  }
+  $('tabs').onclick=e=>{
+    if(!e.target.matches('button'))return
+    $('view').value=e.target.dataset.option
+    $('view').dispatchEvent(new Event('change'))
+  }
+  $('labels').onclick=()=>{
+    state.labels=!state.labels
+    $('labels').setAttribute('aria-pressed',String(state.labels))
+    changed=true
+  }
+  $('play').onclick=()=>setPlaying(!playing)
+  $('start').onclick=()=>{start=0;state.value=0;changed=true}
+  rate.onchange=()=>{changed=true;setPlaying(true)}
+  field.oninput=()=>{setPlaying(false);state.value=Number(field.value);changed=true}
+  dialog.addEventListener('keydown',e=>{
+    if(info.open || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select,input,a'))return
+    if(e.code==='Space'&&!e.target.matches('button')){e.preventDefault();setPlaying(!playing)}
+    if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+      e.preventDefault()
+      $(e.key==='ArrowLeft'?'prev':'next').click()
+      if(e.target.closest('#hist-list'))buttons[index].focus()
+    }
+    if(e.key==='+'||e.key==='=')zoom(1.35)
+    if(e.key==='-')zoom(1/1.35)
+  })
+  function zoom(factor,x=width/2,y=height/2){
+    const z=Math.max(.5,Math.min(15,state.zoom*factor))
+    const ratio=z/state.zoom
+    state.dx=(state.dx-x+width/2)*ratio+x-width/2
+    state.dy=(state.dy-y+height/2)*ratio+y-height/2
+    state.zoom=z
+    changed=true
+  }
+  $('in').onclick=()=>zoom(1.35)
+  $('out').onclick=()=>zoom(1/1.35)
+  $('fit').onclick=resetView
+  canvas.addEventListener('wheel',e=>{
+    e.preventDefault()
+    zoom(Math.exp(-Math.max(-.45,Math.min(.45,e.deltaY*.0018))),e.offsetX,e.offsetY)
+  },{passive:false})
+  const pointers=new Map()
+  const span=()=>{
+    const [[x,y],[u,v]]=[...pointers.values()]
+    return Math.max(1,Math.hypot(x-u,y-v))
+  }
+  canvas.onpointerdown=e=>{
+    canvas.setPointerCapture(e.pointerId)
+    pointers.set(e.pointerId,[e.offsetX,e.offsetY])
+  }
+  canvas.onpointermove=e=>{
+    const old=pointers.get(e.pointerId)
+    if(!old)return
+    const before=pointers.size===2?span():0
+    const x=e.offsetX,y=e.offsetY
+    pointers.set(e.pointerId,[x,y])
+    if(before){
+      const [[u,v],[a,b]]=[...pointers.values()]
+      zoom(span()/before,(u+a)/2,(v+b)/2)
+    }else if(model.key==='kepler'){
+      state.value=(state.value+(x-old[0])*.45+360)%360
+      state.tilt+=(y-old[1])*.01
+      setPlaying(false)
+    }else{
+      state.dx+=x-old[0];state.dy+=y-old[1]
+    }
+    changed=true
+  }
+  canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
+  canvas.ondblclick=resetView
+  active={choose,close}
+  setPlaying(playing)
+  dialog.showModal()
+  // Space now controls playback instead of activating the first (exit) button.
+  dialog.focus({preventScroll:true})
+  choose(key)
+  observer.observe(canvas)
+  size()
+  frame=requestAnimationFrame(render)
+}

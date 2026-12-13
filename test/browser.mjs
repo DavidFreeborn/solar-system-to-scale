@@ -4,6 +4,7 @@ import { resolve, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import assert from 'node:assert/strict'
+import {moments} from '../src/events.js'
 import { all, byId, toJD } from '../src/space.js'
 
 const base=fileURLToPath(new URL('..',import.meta.url))
@@ -84,8 +85,8 @@ try{
  await p.keyboard.press('Escape')
  assert.equal(await p.locator('.target:visible').count(),0)
  await click('#options');await click('#reset');await ready('earth')
- await click('#date');await click('#solarEclipse');await ready('earth');await shot('solar-eclipse')
- await click('#date');await click('#lunarEclipse');s=await ready('moon')
+ await click('#events');await click('#solarEclipse');await ready('earth');await shot('solar-eclipse')
+ await click('#events');await click('#lunarEclipse');s=await ready('moon')
  assert(s.objects.find(o=>o.id==='moon').shadow<.001)
  await shot('lunar-eclipse')
  await p.selectOption('#rate','3600')
@@ -148,6 +149,51 @@ try{
    reports.push(width+'x'+height)
  }
  console.log('Navigation, keyboard, touch selection, reduced motion, time, shadow and reflow checks:',reports)
+ if(process.env.EXTENDED){
+   await p.setViewportSize({width:1160,height:750})
+   await click('#options');await click('#reset');await ready('earth')
+   const before=await go('pluto-charon')
+   assert(await p.locator('[data-key=charon]').isVisible())
+   await p.keyboard.press('Escape')
+   await p.waitForFunction(()=>solarReview.view().free)
+   const origin=()=>p.evaluate(()=>solarReview.view().origin)
+   assert.deepEqual(before.origin,await origin())
+   await p.keyboard.press('ArrowLeft');await p.waitForTimeout(140)
+   assert.deepEqual(before.origin,await origin())
+   await p.keyboard.down('w')
+   await p.waitForFunction(x=>solarReview.view().origin[0]!==x,before.origin[0])
+   await p.keyboard.up('w')
+   await click('#fitView');await ready('pluto-charon')
+   await go('system');await click('#moonToggle')
+   await p.waitForSelector('[data-key=moon]:visible')
+   await shot('pinned')
+   await click('#labelToggle');await p.waitForSelector('[data-key=moon]',{state:'hidden'})
+   await click('#natural');await click('#labelToggle')
+   await p.waitForSelector('[data-key=earth]:visible')
+   await click('#options');await click('#fromHere')
+   await p.selectOption('#from','earth');await p.selectOption('#towards','saturn')
+   await click('#observer [type=submit]')
+   assert.equal((await ready('saturn')).observer,'earth')
+   await click('#models');await p.waitForSelector('#hist[open]')
+   await click('#hist-list [data-index="8"]');await shot('kepler')
+   await p.keyboard.press('Escape');await ready('saturn')
+   for(const [key,title,date,id,from] of moments){
+     await click('#events');await click('#'+key)
+     const s=await ready(id)
+     if(from)assert.equal(s.observer,from)
+     if(id==='halley-orbit')assert(!s.natural)
+     else assert(s.objects.find(o=>o.id===id).visible,key)
+     await shot('event-'+key)
+   }
+   await p.setViewportSize({width:390,height:844})
+   await p.tap('#models');await p.selectOption('#hist-model','4');await shot('ibn')
+   await p.tap('#hist-exit')
+   await p.tap('#events');await p.tap('#pluto15');await ready('pluto');await shot('new-horizons')
+   await p.tap('#events');await p.tap('#halley86');assert(!(await ready('halley-orbit')).natural)
+   await p.waitForSelector('[data-key=halley]:visible')
+   await click('#options');await click('#reset');await ready('earth')
+   console.log('Passed',moments.length,'events, history, line of sight, free camera and layer checks')
+ }
  if(process.env.ALL_MODELS){
    await p.setViewportSize({width:640,height:540})
    await p.evaluate(t=>solarReview.setDate(t),toJD(Date.UTC(2026,11,13,13,40)))

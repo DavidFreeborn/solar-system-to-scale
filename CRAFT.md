@@ -16,7 +16,7 @@ The model uses orbital elements from [US Space Command’s Space-Track catalogue
 
 Within three days of each epoch the viewer uses [SGP4](https://celestrak.org/publications/AIAA/2006-6753/), the model designed for these elements. It accounts for variations in Earth’s gravity and other effects such as atmospheric drag. Chandra uses the deep-space branch of the model. The three-day interval is a display choice. Even within that interval, atmospheric conditions and spacecraft manoeuvres can shift the actual position.
 
-At other dates, each spacecraft follows a representative orbit. The viewer repeats a revolution near the edge of the three-day interval. It blends positions at the same phase on neighbouring revolutions to keep the path smooth, and retains the model’s mean rate of rotation of the orbital plane about Earth’s axis. This limits the accumulation of errors in the orbital size over many decades. The spacecraft remain available even on dates outside their missions. These dates illustrate the relative scales and periods only.
+The viewer hides the spacecraft outside the three-day interval on either side of each epoch. Choosing one outside its interval returns to its epoch and pauses the clock. To complete an orbit line at a time boundary, the path calculation can extend the local orbit by blending adjacent revolutions at the same phase.
 
 SGP4 gives positions in kilometres from Earth’s centre, using the true equator and mean equinox of the date. The viewer applies the equation of the equinoxes, the small angular correction between mean and true equinox, then uses [Astronomy Engine](https://github.com/cosinekitty/astronomy) to rotate into the Solar System model’s reference plane, the mean ecliptic at J2000.
 

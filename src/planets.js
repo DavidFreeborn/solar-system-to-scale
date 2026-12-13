@@ -154,7 +154,7 @@ function twoBody(p, t) {
     x*sin(node*D) + y*cos(i*D)*cos(node*D), y*sin(i*D)]
 }
 
-function heliocentric(row, t) {
+export function heliocentric(row, t) {
   const [days,,,,epoch] = row
   const mid = epoch + (Math.floor((t-epoch)/days) + .5)*days
   const xyz = interpolate(row, t)

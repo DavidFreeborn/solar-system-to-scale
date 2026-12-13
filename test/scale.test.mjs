@@ -4,10 +4,10 @@ import {all, byId, bar, vector, blockers, frame, locate, overlap, toJD} from '..
 import {readFacets} from '../src/missionFacets.js'
 import {readFileSync,readdirSync} from 'node:fs'
 
-test('Each of the 57 entries has a distinct identifier, physical size and orthonormal frame',()=>{
+test('Each of the 86 entries has a distinct identifier, physical size and orthonormal frame',()=>{
   const jd=toJD(Date.UTC(2026,11,13))
   locate(jd)
-  assert.equal(Object.keys(byId).length,57)
+  assert.equal(Object.keys(byId).length,86)
   for(const b of all){
     assert(b.r>0)
     assert(Math.abs(frame(b,jd).length()-1)<1e-9)

@@ -3,7 +3,9 @@
 varying vec3 n, p, eye;
 varying vec2 coord;
 varying float cavity;
-uniform sampler2D surface, clouds, cities, rings;
+uniform bool natural, neptune, pluto;
+uniform float relief;
+uniform sampler2D terrain, surface, clouds, cities, rings;
 uniform vec3 light, pole, axes, tint, air;
 uniform vec4 occluder[6];
 uniform int count;
@@ -64,14 +66,31 @@ void main(){
   #include <logdepthbuf_fragment>
   vec3 N=normalize(n),V=normalize(eye);
   vec3 L=normalize(light-p/sunDistance);
-  float mu=dot(N,L), facing=clamp(dot(N,V),0.,1.);
-  vec3 base=mapped?texture2D(surface,coord).rgb:vec3(1.);
+  float horizon=dot(N,L), facing=clamp(dot(N,V),0.,1.);
+  if(relief>0.){
+    vec2 slope=(texture2D(terrain,coord).rg*255.-128.)/160.;
+    vec3 east=normalize(cross(pole,N));
+    N=normalize(N-east*slope.x-cross(N,east)*slope.y);
+  }
+  float mu=dot(N,L);
+  vec2 uv=pluto?coord+vec2(.5,0.):coord;
+  vec3 base=mapped?texture2D(surface,uv).rgb:vec3(1.);
+  if(pluto){
+    // Both source grids centre on 180°E. Keep USGS intensity and
+    // borrow low-resolution chromaticity from the New Horizons colour map.
+    vec3 colour=texture2D(clouds,uv).rgb;
+    base*=clamp(colour/max(dot(colour,vec3(.2126,.7152,.0722)),.01),.55,1.7);
+  }
+  if(neptune){
+    float bands=clamp(dot(base,vec3(.3,.48,.22))/.132,.15,2.5);
+    base=vec3(.309,.542,.674)*mix(1.,bands,.28);
+  }
   if(partialMap)base=mix(vec3(.19,.19,.205),base,smoothstep(.0001,.002,max(base.r,max(base.g,base.b))));
   base*=tint*exposure;
   if(titan)base=mix(vec3(.76,.384,.118),base,.12);
   if(solar){
     float bright=dot(base,vec3(.299,.587,.114));
-    vec3 plasma=vec3(1.6,.81,.265)*(.18+2.4*bright);
+    vec3 plasma=natural?vec3(1.,.975,.908)*(.84+.19*bright):vec3(1.6,.81,.265)*(.18+2.4*bright);
     gl_FragColor=vec4(plasma*(.4+.6*facing),1.);
   }else{
     float vis=transmission(L);
@@ -82,12 +101,12 @@ void main(){
         vis*=pow(1.-a,min(4.,1./abs(dot(pole,L))));
       }
     }
-    if(rocky){
+    if(rocky&&!natural){
       vec3 q=vec3(cos(coord.x*2.*PI)*sin(coord.y*PI),sin(coord.x*2.*PI)*sin(coord.y*PI),cos(coord.y*PI));
       base*=max(.08,(1.-.76*cavity)*(1.+.31*dust(26.*q)+.38*dust(104.*q)+.28*dust(384.*q)));
     }
-    float day=smoothstep(-solarRadius,solarRadius,mu)*pow(max(0.,mu),.74)*vis;
-    vec3 bounce=vec3(.002,.003,.005);
+    float day=smoothstep(-solarRadius,solarRadius,horizon)*pow(max(0.,mu),.74)*vis;
+    vec3 bounce=natural?vec3(.00008):vec3(.002,.003,.005);
     vec3 glow=vec3(0.);
     if(earth){
       float water=smoothstep(.003,.047,base.b-base.r);

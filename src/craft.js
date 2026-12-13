@@ -91,7 +91,7 @@ export function craftPosition(id, jd) {
 const directory = './assets/craft/'
 let loader
 export async function craftModel(id) {
-  if (!records.has(id)) throw new RangeError('Unknown spacecraft')
+  if (!/^[a-z0-9]+$/.test(id)) throw new RangeError('Unknown spacecraft')
   if (!loader) {
     const decoder = new DRACOLoader().setDecoderPath(directory).setWorkerLimit(2)
     loader = new GLTFLoader().setDRACOLoader(decoder)

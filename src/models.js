@@ -2,6 +2,7 @@ import * as T from 'three'
 import {readFacets} from './missionFacets.js'
 import {craftModel} from './craft.js'
 import {vector,frame,blockers,sun} from './space.js'
+import {minorModel} from './minor/index.js'
 import vert from './body.vert'
 import frag from './body.frag'
 import ring from './ring.frag'
@@ -9,9 +10,10 @@ import ring from './ring.frag'
 const asSet=s=>new Set(s.split(' '))
 export const scanned=asSet('phobos deimos mimas pan atlas prometheus pandora epimetheus janus hyperion phoebe thebe amalthea larissa proteus nix hydra itokawa arrokoth comet')
 const images=asSet('hyperion nix hydra amalthea thebe comet arrokoth itokawa')
-export const partial=asSet('triton ariel oberon titania miranda umbriel pluto')
+export const partial=asSet('triton ariel oberon titania miranda umbriel pluto charon')
 const smooth=asSet('eris makemake haumea')
 const maps={
+  charon:'charon.webp',pluto:'pluto.webp',
   sun:'2k_sun.jpg',mercury:'2k_mercury.jpg',venus:'2k_venus_atmosphere.jpg',
   earth:'4k_earth_daymap.webp',moon:'4k_moon.webp',mars:'4k_mars.webp',
   jupiter:'4k_jupiter.webp',saturn:'2k_saturn.jpg',neptune:'2k_neptune.jpg',
@@ -24,8 +26,8 @@ export function mapFor(id){
   return 'nasa_'+id+'.jpg'
 }
 const air={earth:[0x6bbaff,.88],venus:[0xffd693,.36],titan:[0xffad42,.47],mars:[0xff7843,.22],jupiter:[0xffd7af,.14],saturn:[0xffe2ae,.17],uranus:[0x86faff,.2],neptune:[0x80caff,.21]}
-const tint={pan:0xdecdb0,atlas:0xd2b899,prometheus:0xd7b591,pandora:0xede1c9,epimetheus:0xd9c9b5,janus:0xcebfaa,phoebe:0x958d86,proteus:0xa69e95,larissa:0x877970,arrokoth:0xf6d9c5,comet:0xebe1d3,phobos:0xe2c7ad,deimos:0xe3cdb8,itokawa:0xf2e4d2,vesta:0xa29d99,titan:0xffb655,haumea:0xcac5bc,eris:0xd8d6d2,makemake:0xb67855}
-const power={earth:1.14,moon:1.18,saturn:1.00,enceladus:1.65,rhea:1.25,tethys:1.3,dione:1.4,triton:1.42,comet:3.4,arrokoth:3.7,itokawa:5,hyperion:.78,bennu:1.8,titan:1.9,oberon:1.05,umbriel:1.3}
+const tint={charon:0xffecd8,pan:0xdecdb0,atlas:0xd2b899,prometheus:0xd7b591,pandora:0xede1c9,epimetheus:0xd9c9b5,janus:0xcebfaa,phoebe:0x958d86,proteus:0xa69e95,larissa:0x877970,arrokoth:0xf6d9c5,comet:0xebe1d3,phobos:0xe2c7ad,deimos:0xe3cdb8,itokawa:0xf2e4d2,vesta:0xa29d99,titan:0xffb655,haumea:0xcac5bc,eris:0xd8d6d2,makemake:0xb67855}
+const power={charon:1.45,pluto:1.38,earth:1.14,moon:1.18,saturn:1.00,enceladus:1.65,rhea:1.25,tethys:1.3,dione:1.4,triton:1.42,comet:3.4,arrokoth:3.7,itokawa:5,hyperion:.78,bennu:1.8,titan:1.9,oberon:1.05,umbriel:1.3}
 export const ranges={
   saturn:[[74658,136770,1],[140185,140255,.23]],
   haumea:[[2252,2322,.5]],
@@ -84,26 +86,27 @@ const limbShader=`
   }`
 async function makeBody(b){
   const id=b.id
-  if(b.kind==='craft')return craftModel(id)
+  if(b.kind==='craft')return craftModel(b.mesh||id)
+  const minor=b.minor?await minorModel(id):null
   const [g,map,clouds,cities,rings]=await Promise.all([
-    geometry(id),load(mapFor(id),!scanned.has(id)),
-    id==='earth'?load('4k_earth_clouds.webp',true,false):null,
+    minor?minor.geometry:geometry(id),minor?minor.texture:load(mapFor(id),!scanned.has(id)),
+    id==='earth'?load('4k_earth_clouds.webp',true,false):id==='pluto'?load('nasa_pluto.jpg'):null,
     id==='earth'?load('4k_earth_nightmap.webp'):null,
     id==='saturn'?load('2k_saturn_ring_alpha.png'):null
   ])
   const root=new T.Group()
   const axes=vector((b.eq||b.r)/b.r,(b.polar||b.r)/b.r,(b.mid||b.eq||b.r)/b.r)
   const u=uniforms({
-    axes, surface:map, mapped:!!map, clouds, cities, rings, air:new T.Color(air[id]?.[0]??0),
+    axes, surface:map,pluto:id==='pluto',terrain:null,relief:0,neptune:id==='neptune',natural:false, mapped:!!map, clouds, cities, rings, air:new T.Color(air[id]?.[0]??0),
     airDensity:air[id]?.[1]??0, rocky:g!==sphere, partialMap:partial.has(id), titan:id==='titan', earth:id==='earth', lunar:id==='moon', solar:b===sun,
-    tint:new T.Color(tint[id]??0xffffff),exposure:power[id]||1,
+    tint:new T.Color(minor?.tint??tint[id]??0xffffff),exposure:minor?.exposure||power[id]||1,
     count:0, occluder:Array.from({length:6},()=>new T.Vector4()), ringed:id==='saturn',
     light:vector(),pole:vector(),solarRadius:0,sunDistance:1,radius:1,fill:0
   })
   root.userData.u=u
   const globe=new T.Mesh(g,material(frag,u))
   if(g===sphere)globe.scale.copy(axes)
-  else globe.scale.setScalar(2)
+  else if(!minor)globe.scale.setScalar(2)
   root.add(globe)
   if(air[id]){
     const height={earth:80,mars:50,titan:220,venus:90}[id]||130
@@ -123,49 +126,39 @@ async function makeBody(b){
   }
   return root
 }
-export function sky(scene,invalidate){
-  const u=uniforms({stars:null,loaded:false,direction:vector(),angle:.01,skyOn:true})
-  const mat=new T.ShaderMaterial({uniforms:u,side:T.BackSide,depthWrite:false,depthTest:false,
-    vertexShader:`varying vec3 dir;
-    void main(){ dir=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
-    fragmentShader:`
-      uniform sampler2D stars;
-      uniform bool loaded, skyOn;
-      uniform vec3 direction;
-      uniform float angle;
-      varying vec3 dir;
-      void main(){
-        vec3 d=normalize(dir);
-        // J2000 ecliptic to Galactic coordinates. The map has its north pole at the bottom.
-        vec3 g=mat3(-.054875560,.494109428,-.867666149, -.993821379,-.110990733,-.000351590, -.096476626,.862285875,.497147192)*d;
-        vec2 uv=vec2(.5-atan(g.y,g.x)/6.283185,.5-asin(clamp(g.z,-1.,1.))/3.141593);
-        float x=length(d-direction)/max(angle,.000001);
-        vec3 milky=skyOn&&loaded?texture2D(stars,uv).rgb:vec3(0.);
-        vec3 base=vec3(.008,.015,.029)+milky*vec3(.65,.74,.86);
-        float edge=max(x-1.,0.);
-        float halo=.56*exp(-edge*7.)+.17*exp(-edge*1.55)+.046*exp(-edge*.32);
-        gl_FragColor=vec4(base+vec3(1.,.68,.29)*halo,1.);
-      }`})
-  const dome=new T.Mesh(new T.SphereGeometry(3,64,32),mat)
-  dome.renderOrder=-1000
-  dome.frustumCulled=false
-  scene.add(dome)
-  load('8k_stars_milky_way.jpg',true,false).then(t=>{
-    u.stars.value=t;u.loaded.value=true;invalidate()
-  }).catch(console.warn)
-  return (cameraPos,stars)=>{
-    u.direction.value.copy(cameraPos).normalize().negate()
-    u.angle.value=Math.asin(Math.min(1,sun.r/cameraPos.length()))
-    u.skyOn.value=stars
-  }
+// Fetch full resolution only on close approach. Keep a single detailed surface in memory.
+const detail=asSet('earth mars moon dione enceladus iapetus rhea tethys')
+function sharpen(b,invalidate,maxTexture){
+  const obj=b.model,u=obj.userData.u
+  if(!u||obj.userData.pending||!detail.has(b.id))return
+  const map=maxTexture>=8192&&b.screen.r*devicePixelRatio>360&&!obj.userData.original
+  const relief=(b.id==='moon'||b.id==='mars')&&!u.terrain.value
+  if(!map&&!relief)return
+  obj.userData.pending=true
+  const high=(name,color)=>load('../detail/'+name+'.webp',true,color)
+  Promise.all([map?high(b.id,true):null,relief?high(b.id+'-terrain',false):null]).then(([albedo,terrain])=>{
+    if(b.model!==obj){albedo?.dispose();terrain?.dispose();return}
+    if(albedo){
+      obj.userData.original=u.surface.value
+      u.surface.value=albedo
+    }
+    if(terrain){
+      u.terrain.value=terrain
+      u.relief.value=1
+    }
+    obj.userData.pending=false
+    invalidate()
+  }).catch(e=>console.warn('High detail unavailable',e))
 }
 function release(b,scene){
   const obj=b.model
   scene.remove(obj)
   const u=obj.userData.u
-  if(u)for(const k of ['surface','cities','clouds','rings'])u[k].value?.dispose()
+  obj.userData.original?.dispose()
+  if(u)for(const k of ['surface','cities','clouds','rings','terrain'])u[k].value?.dispose()
   obj.traverse(m=>{
     if(m.geometry&&m.geometry!==sphere)m.geometry.dispose()
+    if(!u&&m.material)for(const t of Object.values(m.material))if(t?.isTexture)t.dispose()
     m.material?.dispose()
   })
   b.model=null
@@ -189,19 +182,25 @@ export function models(scene,invalidate){
       invalidate()
     }).catch(err=>{b.state='error';console.error('Failed to load '+b.name,err);invalidate()})
   }
-  return {request,render(all,origin,unit,jd,fill){
+  return {request,render(all,origin,unit,jd,fill,natural,maxTexture){
     now++
     for(const b of all){
       const wanted=b.screen.visible&&b.screen.r>.38
       if(wanted)request(b)
       const obj=b.model
       if(!obj)continue
+      if(!wanted&&obj.userData.original){
+        obj.userData.u.surface.value.dispose()
+        obj.userData.u.surface.value=obj.userData.original
+        obj.userData.original=null
+      }
       obj.visible=wanted
       if(!wanted)continue
       b.lastUsed=now
       obj.position.copy(b.pos).sub(origin).divideScalar(unit)
       obj.scale.setScalar(b.r/unit)
-      obj.quaternion.copy(frame(b,jd))
+      obj.quaternion.copy(frame(b,b.emission||jd))
+      if(b.screen.r>64)sharpen(b,invalidate,maxTexture)
       const shadows=blockers(b),u=obj.userData.u
       b.obscured=shadows.reduce((light,c)=>light*(1-c.shadow),1)
       if(!u){
@@ -210,6 +209,7 @@ export function models(scene,invalidate){
         ambient.intensity=fill?1.58:.095
         continue
       }
+      u.natural.value=natural
       u.radius.value=b.r/unit
       u.light.value.copy(b.pos).normalize().negate()
       u.sunDistance.value=b===sun?1:b.pos.length()/b.r
@@ -221,7 +221,7 @@ export function models(scene,invalidate){
     }
     if(loaded.size>6)for(const b of [...loaded].sort((a,b)=>(a.lastUsed||0)-(b.lastUsed||0))){
       if(loaded.size<=6)break
-      if(!b.model.visible&&b.kind!=='craft'){
+      if(!b.model.visible){
         release(b,scene)
         loaded.delete(b)
       }

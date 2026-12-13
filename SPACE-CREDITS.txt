@@ -1,8 +1,34 @@
-THE SOLAR SYSTEM TO SCALE
+THE GRAND ORRERY
 Maps, shapes and spacecraft
 
-The first edition adapts packed models and images from Orders of Magnitude.
+The orrery adapts packed models and images from Orders of Magnitude.
 https://github.com/DavidFreeborn/orders-of-magnitude
+
+Sky catalogue by David Nash, HYG 4.1, CC BY-SA 4.0, and Deep Star Maps
+2020 by NASA/Goddard Scientific Visualization Studio, Ernie Wright and
+ESA/Gaia/DPAC. See assets/sky/CREDITS.txt for full credits and licences.
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/SKY.md
+
+Asteroids, comets and belts. See the individual shape sources and licences.
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MINOR.md
+
+Lunar and Martian ground slopes from NASA Planetary Data System.
+LOLA LDEM 16, half-metre samples. MOLA MEGDR 16, metre samples.
+https://pds-geosciences.wustl.edu/lro/lro-l-lola-3-rdr-v1/lrolol_1xxx/data/lola_gdr/cylindrical/img/ldem_16.lbl
+https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/meg016/megt90n000eb.xml
+
+Pluto and Charon. New Horizons LORRI and MVIC global mosaics, July 2017.
+NASA, Johns Hopkins University Applied Physics Laboratory, Southwest
+Research Institute and Lunar and Planetary Institute. Distributed by USGS
+Astrogeology. Reduced to 4096 × 2048 for display. Pluto combines the
+intensity map with colour from the earlier NASA mosaic. Charon uses a
+slight warm tint. The mosaics contain shadows and gaps.
+https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m
+https://astrogeology.usgs.gov/search/map/charon_new_horizons_lorri_mvic_global_mosaic_300m
+
+Space missions and historical models
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MISSIONS.md
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/HISTORY.md
 
 Spacecraft meshes from NASA 3D Resources. The ISS uses the IGOAL model.
 The orbits use US Space Command, Space-Track via CelesTrak.
@@ -11,7 +37,7 @@ https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/CRAFT.md
 Cassini global colour mosaics of Saturn's moons, 2014. NASA/JPL-Caltech/
 Space Science Institute/Lunar and Planetary Institute. Mosaics by Paul
 Schenk. The colours include ultraviolet and infrared bands. The display
-uses 3,072 by 1,536 JPEGs derived from the NASA originals.
+uses 3,072 by 1,536 JPEGs and 8,192 by 4,096 WebPs from the NASA originals.
 Dione PIA18434 https://science.nasa.gov/resource/color-map-of-dione-2014/
 Enceladus PIA18435 https://science.nasa.gov/resource/color-map-of-enceladus-2014/
 Iapetus PIA18436 https://science.nasa.gov/resource/color-maps-of-iapetus-2014/
@@ -19,8 +45,8 @@ Rhea PIA18438 https://science.nasa.gov/resource/color-map-of-rhea-2014/
 Tethys PIA18439 https://science.nasa.gov/resource/color-maps-of-tethys-2014/
 
 NASA 3D Resources and mission maps supply the remaining NASA-labelled
-spherical mosaics, including the icy moons, Pluto and Charon. The model
-uses neutral shading on unmapped regions of seven partial mosaics.
+spherical mosaics, including the icy moons and Pluto. The model
+uses neutral shading on unmapped regions of eight partial mosaics.
 https://github.com/nasa/NASA-3D-Resources
 The Ceres mosaic uses Dawn data from NASA/JPL-Caltech/UCLA/MPS/DLR/IDA.
 https://science.nasa.gov/mission/dawn/
@@ -107,9 +133,9 @@ Celestia maps at the revision above, with paths under textures/
   ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA.
   Texture and 67P preview rendering under CC BY-SA 4.0.
 
-Solar System Scope. Earth, planet, Sun, ring, Moon and Milky Way maps,
-projected and shaded. Earth, Moon, Mars and Jupiter textures were reduced
-from the 8k versions and encoded as WebP. CC BY 4.0.
+Solar System Scope. Earth, planet, Sun, ring and Moon maps, reprojected
+and shaded. Earth, Moon and Mars use 4k and 8k WebP textures. Jupiter
+uses a 4k WebP. Neptune uses a lower-contrast blue-green palette. CC BY 4.0.
 https://www.solarsystemscope.com/textures/
 
 Licence links

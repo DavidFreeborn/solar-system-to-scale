@@ -1,0 +1,19 @@
+Stars and the Milky Way
+
+hyg.bin
+Adapted from the HYG Database 4.1 by David Nash (Astronexus).
+https://github.com/astronexus/HYG-Database/tree/main/hyg/CURRENT
+The source catalogue and this filtered, quantised, colour-converted
+binary catalogue are shared under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
+milky-way.webp
+Deep Star Maps 2020, Ernie Wright, NASA/Goddard Space Flight Center
+Scientific Visualization Studio. Gaia DR2 credit to ESA/Gaia/DPAC.
+https://svs.gsfc.nasa.gov/4851/
+https://svs.gsfc.nasa.gov/help/
+The January 2021 corrected Galactic background omits bright stars.
+The 4K EXR was converted to PNG by Voltura, then lightly filtered and
+compressed as WebP for this map.
+https://github.com/voltura/voltura-worlds/blob/main/assets/orbit/ATTRIBUTION.md
+No endorsement by NASA or ESA is implied.

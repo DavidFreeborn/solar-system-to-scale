@@ -1,0 +1,63 @@
+# Spacecraft in flight
+
+The orrery follows 17 spacecraft on selected parts of their journeys. Select a mission to see a date on its track. Outside the available dates the spacecraft disappears. The first and last points mark the limits of the data in this edition. They can fall well inside a mission’s lifetime. Long arcs into the future include predictions, even when the spacecraft has stopped transmitting.
+
+## Positions
+
+[NASA JPL Horizons](https://ssd.jpl.nasa.gov/horizons/manual.html) supplies geometric positions and velocities relative to the Sun. Each row uses the J2000 ecliptic, kilometres, kilometres per second and seconds of barycentric dynamical time (TDB) from J2000. The interface converts UTC to the time scale of the tables. TDB midnight falls a little before UTC midnight.
+
+These are the inclusive endpoints of the stored samples. The number after each mission is its Horizons target ID.
+
+| Mission | First date (TDB) | Last date (TDB) | Main sampling interval |
+| --- | --- | --- | --- |
+| Pioneer 10 (−23) | 1972-03-05 | 2049-12-30 | 2 days |
+| Pioneer 11 (−24) | 1973-04-08 | 2049-12-29 | 2 days |
+| Voyager 2 (−32) | 1977-08-22 | 2099-12-30 | 2 days |
+| Voyager 1 (−31) | 1977-09-07 | 2099-12-30 | 2 days |
+| Galileo (−77) | 1989-10-20 | 1995-12-11 | 1 day |
+| Ulysses (−55) | 1990-10-08 | 2009-06-30 | 1 day |
+| Cassini (−82) | 1997-10-17 | 2004-07-08 | 1 day |
+| Rosetta (−226) | 2004-03-04 | 2014-08-22 | 1 day |
+| Deep Impact flyby spacecraft (−140) | 2005-01-14 | 2010-11-10 | 1 day |
+| New Horizons (−98) | 2006-01-21 | 2030-01-01 | 1 day |
+| STEREO A (−234) | 2007-01-02 | 2026-12-30 | 2 days |
+| Dawn (−203) | 2007-09-29 | 2011-08-08 | 1 day |
+| Kepler (−227) | 2009-03-09 | 2018-10-30 | 2 days |
+| Juno (−61) | 2011-08-07 | 2016-07-10 | 1 day |
+| OSIRIS-REx (−64) | 2016-09-10 | 2023-09-29 | 1 day |
+| Parker Solar Probe (−96) | 2018-08-14 | 2027-06-01 | 4 hours |
+| James Webb Space Telescope (−170) | 2021-12-26 | 2027-06-01 | 1 day |
+
+Twenty encounters have extra 15-minute samples covering six days on each side of the chosen date. Further tables cover selected arrivals at intervals as short as five minutes. The [query list](tools/fetch-missions.py) records every window.
+
+The [packer](tools/pack-missions.py) retains 32,615 samples. It tests cubic Hermite interpolation against omitted samples, subdividing intervals when a position error exceeds 1 km or the interval exceeds 96 days. Against the 158,647 distinct input samples before rounding, the largest difference was just over 1 km on the Parker track (1.000009 km). This check cannot bound error between samples, across manoeuvres or in the trajectory supplied by Horizons. The plotted line joins retained positions with straight segments. The spacecraft itself follows the interpolated position.
+
+## Sizes and models
+
+Each mesh is scaled uniformly by its longest axis-aligned extent. A scale derived from a component is an estimate of the whole model. Attitude is schematic. The shapes do not change as equipment deploys, probes separate or spacecraft turn.
+
+| Model | Approximate span | Basis |
+| --- | ---: | --- |
+| Pioneer 10 and 11 | 8.3 m | Shared Pioneer 10 model with boom. The dish matches the [2.74 m antenna](https://ntrs.nasa.gov/api/citations/19830007055/downloads/19830007055.pdf#page=101). |
+| Voyager 1 and 2 | 17 m | Shared Voyager Probe B model. [NASA](https://science.nasa.gov/mission/voyager/frequently-asked-questions/) gives 13 m for the magnetometer boom and 3.7 m for the dish. |
+| Galileo | 13.7 m | Scaled from the nominal [4.8 m dish](https://www.nasa.gov/wp-content/uploads/2023/04/sp-4231.pdf#page=193). The model shows it open. The actual antenna never opened fully. |
+| Ulysses | 72.5 m | The [two wire antennas](https://www.esa.int/esapub/br/br250/br250.pdf#page=73) span 72.5 m. The radial instrument boom alone measures 5.55 m. |
+| Cassini | 13.5 m | Cassini-Huygens B. Estimated from the [4 m antenna](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/2/20080624_CHARM_4YearAnniversary.pdf#page=6), including the [magnetometer boom](https://science.nasa.gov/mission/cassini/spacecraft/cassini-orbiter/magnetometer/). |
+| Rosetta | 32 m | [Solar arrays](https://www.esa.int/et/articles/about-us/directorates/science/rosetta/rosetta-s-frequently-asked-questions) |
+| Deep Impact | 3.9 m | EPOXI flyby spacecraft without the impactor. Includes antenna, checked against the [2.8 m array](https://www.jpl.nasa.gov/news/press_kits/deep-impact-launch.pdf#page=8). |
+| New Horizons | 3 m | Model including generator, checked against the [2.1 m dish](https://pds.nasa.gov/ds-view/pds/viewContext.jsp?identifier=urn%3Anasa%3Apds%3Acontext%3Ainstrument_host%3Aspacecraft.nh&version=1.0). |
+| STEREO A | 6.47 m | [Solar arrays](https://stereo-ssc.nascom.nasa.gov/classroom/faq.shtml) |
+| Dawn | 19.7 m | [Solar arrays](https://science.nasa.gov/mission/dawn/technology/spacecraft/) |
+| Kepler | 4.7 m | Kepler A, [height](https://www.jpl.nasa.gov/news/press_kits/Kepler-presskit-2-19-smfile.pdf#page=7) |
+| Juno | 20 m | Juno B, rounded [solar array span](https://www.jpl.nasa.gov/news/press_kits/juno/spacecraft/) |
+| OSIRIS-REx | 6.2 m | [Solar arrays](https://science.nasa.gov/wp-content/uploads/2023/09/osirisrexpresskit-2023.pdf#page=13) |
+| Parker Solar Probe | 6.6 m | Includes protruding instruments. The [heat shield](https://www.nasa.gov/wp-content/uploads/2018/02/parkersolarprobe_presskit_august2018_final.pdf#page=10) measures about 2.3 m across and the main spacecraft is about 3 m tall. |
+| Webb | 21.2 m | James Webb Space Telescope B, [sunshield length](https://science.nasa.gov/mission/webb/science-overview/science-explainers/telescope-overview/) |
+
+The GLB files come from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Resources/tree/11ebb4ee043715aefbba6aeec8a61746fad67fa7/3D%20Models), except for [New Horizons](https://assets.science.nasa.gov/content/dam/science/psd/solar/2023/09/n/New_Horizons.glb) from NASA Science. They retain the original mesh data under shorter filenames. The local Draco decoder unpacks compressed geometry. See [NASA’s media guidelines](https://www.nasa.gov/nasa-brand-center/images-and-media/) and [decoder licence](assets/craft/DRACO-LICENSE.txt). The three Earth satellites have [separate orbit and model notes](CRAFT.md).
+
+## Rebuilding the tracks
+
+The standard build uses the checked-in data and makes no Horizons requests. For a deliberate refresh, use a dedicated directory and run `python tools/fetch-missions.py DIRECTORY` then `python tools/pack-missions.py DIRECTORY`. This retrieves 44 tables sequentially through the [JPL read API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) and regenerates `src/tracks.js`. Horizons can revise both historical trajectories and predictions. Review any differences and check that all 17 tracks still cover their selected dates.
+
+Run `python tools/fetch-missions.py --check DIRECTORY` to compare the stored curves with all the downloaded samples offline.

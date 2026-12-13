@@ -1,15 +1,22 @@
-# The Solar System to scale
+# The Grand Orrery
 
 [Explore the Solar System](https://davidfreeborn.github.io/solar-system-to-scale/) · [David Freeborn’s Interactive Tools](https://www.davidpeterwallisfreeborn.com/fun/)
 
 The model opens on [Earth](https://davidfreeborn.github.io/solar-system-to-scale/#earth). Select **Earth & Moon** to see the gap between them. Select **Overview** to see all eight planets. A single kilometre scale governs sizes, distances and the camera. The hollow circles and fine guide lines locate objects that can be smaller than a pixel.
 
-Use **Find** to visit any of the 57 objects. Drag to rotate, pinch or scroll to zoom and drag with two fingers or the right mouse button to pan. The button between + and − centres the view. On a keyboard use the arrow keys, + and −, F to centre, / to search, Home for the overview and Space to pause or resume.
+Use **Find** to visit any of the 86 objects. Drag to rotate, pinch or scroll to zoom and drag with two fingers or the right mouse button to pan. The button between + and − centres the view. On a keyboard use the arrow keys, + and −, F to centre, / to search, Home for the overview and Space to pause or resume.
 
-The date opens a clock with two eclipse examples. You can reverse time or choose a speed from one tenth of real time to ten years per second. Views have different starting speeds. Selecting a rate yourself keeps it across views. If an object is eclipsed, **Add light** lets you inspect it. The view settings let you hide markers, paths and the star field.
+Press **Escape** to release the camera. Drag to look around from the same position, use W A S D to travel and Q or E to rise or descend. **Pin moons** groups moon names next to their planets when zoomed out. **View** lets you choose the names and paths for each class of object or look from one body towards another. **Natural view** hides the map markings, adapts the sky to sunlight and renders distant bright planets as points.
+
+**Events** opens 29 scenes. Try the [1919 solar eclipse](https://davidfreeborn.github.io/solar-system-to-scale/#event/relativity), [Venus crossing the Sun](https://davidfreeborn.github.io/solar-system-to-scale/#event/venus12), [Voyager 2 at Neptune](https://davidfreeborn.github.io/solar-system-to-scale/#event/neptune89) or [Pluto and Charon from New Horizons](https://davidfreeborn.github.io/solar-system-to-scale/#event/pluto15). The chosen times include approaches before closest passage. Press play or reverse time to follow an encounter.
+
+**Models** opens ten [historical reconstructions](HISTORY.md), from the [Antikythera mechanism](https://davidfreeborn.github.io/solar-system-to-scale/#history/antikythera) to [Kepler’s solids](https://davidfreeborn.github.io/solar-system-to-scale/#history/kepler) and his later elliptical orbit. The diagrams isolate particular constructions and use their own scales. The name comes from instruments like [George II’s Grand Orrery](https://collection.sciencemuseumgroup.org.uk/objects/co1522/george-iis-grand-orrery) which modelled the motions of planets and moons.
+
+The date opens the clock. You can reverse time or choose a speed from one tenth of real time to ten years per second. Views have different starting speeds. Selecting a rate yourself keeps it across views. If an object is eclipsed, **Add light** lets you inspect it.
 
 ## Views
 
+- [Pluto and Charon around their shared centre of mass](https://davidfreeborn.github.io/solar-system-to-scale/#pluto-charon), [the asteroid belt](https://davidfreeborn.github.io/solar-system-to-scale/#belt) and [interplanetary spacecraft](https://davidfreeborn.github.io/solar-system-to-scale/#probes)
 - [The planetary system](https://davidfreeborn.github.io/solar-system-to-scale/#system) and [the inner planets](https://davidfreeborn.github.io/solar-system-to-scale/#inner)
 - [Earth and the Moon](https://davidfreeborn.github.io/solar-system-to-scale/#earth-moons) and [spacecraft orbits](https://davidfreeborn.github.io/solar-system-to-scale/#satellites)
 - [The Galilean moons](https://davidfreeborn.github.io/solar-system-to-scale/#jupiter-moons), [Saturn’s rings](https://davidfreeborn.github.io/solar-system-to-scale/#saturn) and [Pan](https://davidfreeborn.github.io/solar-system-to-scale/#pan)
@@ -17,13 +24,17 @@ The date opens a clock with two eclipse examples. You can reverse time or choose
 
 ## Scientific scope
 
-The catalogue includes the Sun, eight planets, five dwarf planets, five other small bodies, 35 natural satellites and three artificial satellites. It samples a much larger population. Each position refers to the same instant. The model does not account for the time light takes to reach an observer.
+The 86 selectable objects include the Sun, eight planets, five dwarf planets, 35 moons, 11 asteroids, five comet nuclei, Arrokoth and 20 spacecraft. The [small-body layers](MINOR.md) also show 17,787 locations from the JPL catalogue, each propagated on a fixed ellipse. Amber points represent the main belt and Jupiter Trojans. Blue points represent bodies beyond Neptune.
 
-See [planetary orbits and JPL data](PLANETS.md), [satellite positions and validation](MOONS.md) and [the December 2026 spacecraft snapshot](CRAFT.md). The available dates run from 1 January 1900 to 1 January 2100. The six small Saturnian moons with shorter source coverage have extrapolated paths outside about 1950–2050. Spacecraft paths beyond three days on either side of each reference time are representative, even outside the spacecraft’s operating life.
+The [sky](SKY.md) uses 41,409 catalogue stars and NASA’s faint-source map. The default map uses simultaneous geometric positions. Natural and observer views estimate the light delay from each Solar System object to the camera in two iterations, using a fixed heliocentric reference. The calculation omits the small motion of the Sun around the barycentre during the light time. The observer sits at the centre of the chosen body, with that body hidden. Angular scales in these views measure the angle subtended at screen centre. Neither the camera nor the instrument attitude recreates a specific spacecraft photograph.
+
+See [planetary orbits and JPL data](PLANETS.md), [satellite positions and validation](MOONS.md) and [the December 2026 spacecraft snapshot](CRAFT.md). The available dates run from 1 January 1900 to 1 January 2100. The six small Saturnian moons with shorter source coverage have extrapolated paths outside about 1950–2050. The three Earth satellites are available within three days of their reference times. The [17 interplanetary and space observatory tracks](MISSIONS.md) cover specific intervals. Choosing a mission from outside its interval sets the clock to a date on its track.
 
 The renderer subtracts the camera position in double precision and divides every length by the same camera distance before sending geometry to WebGL. The scale bar measures the plane through the current target. Foreshortening and perspective change the apparent sizes. The Sun uses the [nominal radius](https://aa.usno.navy.mil/downloads/publications/Constants_2021.pdf) of 695,700 km and the [JPL rotation convention](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc). For a spherical blocker the shading calculation estimates how much of the Sun’s disc is obscured from each point. It uses the common area of two angular discs, with up to six blockers per target. Saturn’s rings use an oblate planet shadow and an approximate optical profile registered to [ring boundaries](https://pds-rings.seti.org/saturn/saturn_rings_table.html). The model includes selected other rings with enhanced contrast.
 
 The planetary textures, 20 mission meshes and two radial asteroid models adapt material from [Orders of Magnitude](https://github.com/DavidFreeborn/orders-of-magnitude/). For irregular moons the mesh has the volume of a sphere with the quoted mean diameter. The long spans of Itokawa, Arrokoth and Comet 67P set their scales. Surface maps can have seams, interpolated areas, baked shadows and missing coverage. Plain grey regions on partial maps mark missing data. Rotational phases, cloud patterns, visual exposure, atmospheric scattering and eclipse colours are approximate. Night lighting and the inspection light are visual aids. The model cannot predict spacecraft passes or local eclipse contact times.
+
+Close views can load 8k maps of Earth, Mars, the Moon and five of Saturn’s moons. The Moon and Mars use slopes in physical units from LOLA and MOLA at 16 samples per degree. These affect lighting and leave the silhouette unchanged. Pluto and Charon use 2017 USGS New Horizons mosaics centred on 180° and 0° respectively. Pluto uses an older map for colour. Neptune’s approximate colour follows the [2024 comparison of the ice giants](https://www.ox.ac.uk/news/2024-01-05-new-images-reveal-what-neptune-and-uranus-really-look-0).
 
 ## Running and testing
 
@@ -31,7 +42,9 @@ The distributed site is static. Serve the repository root over HTTP or HTTPS and
 
 For source changes use Node.js 22 or newer. Run `npm ci`, `npm run build` and `npm test`. The data and meshes needed to build the viewer are included. The optional data conversion scripts require the original inputs described in the data notes.
 
-Run `npm run browser` with a Chromium installation accessible to Playwright Core or set `CHROME_PATH` to the executable. The browser checks exercise navigation, dates, speed, reduced motion, keyboard interaction, touch selection and narrow layouts. To inspect every body, set `ALL_MODELS=1` and set `SOLAR_REVIEW` to an output directory for screenshots.
+Run `npm run browser` with a Chromium installation accessible to Playwright Core or set `CHROME_PATH` to the executable. The browser checks exercise navigation, dates, speed, reduced motion, keyboard interaction, touch selection and narrow layouts. For the event, history and camera checks set `EXTENDED=1`. To inspect every body, set `ALL_MODELS=1` and set `SOLAR_REVIEW` to an output directory for screenshots.
+
+To regenerate terrain textures, download the LDEM and MEGDR grids linked in [the credits](SPACE-CREDITS.txt) into one folder. Run `python tools/slopes.py FOLDER` with NumPy and then `node tools/slopes.mjs FOLDER`. To regenerate the Pluto and Charon textures, save the USGS 8-bit TIFFs as `Pluto.tif` and `Charon.tif` and run `node tools/pair.mjs FOLDER`.
 
 ## Credits
 
