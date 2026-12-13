@@ -1,0 +1,371 @@
+import * as T from 'three'
+import {all,byId,major,sun,family,locate,frame,km,timeSpan,first,last,toDate,toJD,clamp,vector,north} from './space.js'
+import {Camera,views,short,labels,paths} from './views.js'
+import {models,sky,scanned,partial} from './models.js'
+const $=s=>document.querySelector(s), el=id=>document.getElementById(id)
+const stage=el('stage'),canvas=el('space'),rate=el('rate'),message=el('message')
+const cam=new Camera(),scene=new T.Scene()
+let renderer
+try{
+  renderer=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,alpha:false})
+}catch(error){
+  message.textContent='This 3D view needs WebGL 2. Try a browser with hardware acceleration enabled.'
+  throw error
+}
+let dirty=true
+function invalidate(){dirty=true}
+const universe=models(scene,invalidate),background=sky(scene,invalidate),orbits=paths(scene),markers=labels(el('labels'),go)
+const params=new URLSearchParams(location.search)
+const prefs=['lines','names','stars','fill'].map(el)
+let jd=clamp(toJD(Date.now()),first,last)
+let run=!cam.motion.matches, speed=60, sign=1, auto=true
+let prev=performance.now(),lastPaint=0,boxes=[]
+const rates=[
+  [.1,'1/10 real time'],[1,'Real time'],[10,'10 sec / sec'],[60,'1 min / sec'],[600,'10 min / sec'],
+  [1800,'30 min / sec'],[3600,'1 hour / sec'],[7200,'2 hours / sec'],[10800,'3 hours / sec'],
+  [18000,'5 hours / sec'],[36000,'10 hours / sec'],[86400,'1 day / sec'],[864000,'10 days / sec'],
+  [2592000,'30 days / sec'],[8640000,'100 days / sec'],[31557600,'1 year / sec'],[315576000,'10 years / sec']
+]
+const dateFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'})
+const kind={planet:'Planet',star:'Star',moon:'Moon',dwarf:'Dwarf planet',asteroid:'Asteroid',comet:'Comet',craft:'Spacecraft',kuiper:'Kuiper belt object'}
+const quick=['sun',...major,'pluto']
+const routes=['system','inner','outer',...Object.keys(views).filter(k=>k.endsWith('-moons')||k==='satellites')]
+function close(){document.querySelector('dialog[open]')?.close()}
+function open(id){
+  close()
+  const d=el(id)
+  d.showModal()
+  d.scrollTop=0
+}
+function button(parent,name,id){
+  const b=document.createElement('button')
+  b.textContent=name
+  b.dataset.go=id
+  b.onclick=()=>{close();go(id)}
+  parent.appendChild(b)
+}
+function search(){
+  const text=el('query').value.trim().toLowerCase(),box=el('results')
+  box.replaceChildren()
+  const section=(title,list)=>{
+    const results=list.filter(id=>{
+      const b=views[id].body
+      return [views[id].name,b.alias,id,title,b.parent,kind[b.kind]].join(' ').toLowerCase().includes(text)
+    })
+    if(!results.length)return
+    const s=document.createElement('section'),head=document.createElement('h3')
+    head.textContent=title;s.append(head)
+    for(const id of results)button(s,byId[id]?short(byId[id]):views[id].name,id)
+    box.append(s)
+  }
+  const ids=bs=>bs.map(b=>b.id)
+  section('Sun and planets',['sun',...major])
+  section('Views',['system','inner','outer','earth-moons'])
+  section('Artificial satellites',ids(all.filter(b=>b.kind==='craft')))
+  section('Dwarf planets',ids(all.filter(b=>b.kind==='dwarf').sort((a,b)=>a.a-b.a)))
+  section('Asteroids, comet and Arrokoth',ids(all.filter(b=>['asteroid','comet','kuiper'].includes(b.kind))))
+  for(const id of quick){
+    section('Moons of '+byId[id].name,ids(family(id).filter(b=>b.kind==='moon')))
+  }
+  if(!box.children.length)box.textContent='No matching objects.'
+  box.scrollTop=0
+}
+function find(){
+  el('query').value=''
+  search();open('search');el('query').focus()
+}
+el('query').oninput=search
+el('query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();([...el('results').querySelectorAll('button')].find(b=>b.dataset.go===el('query').value.trim().toLowerCase())||$('#results button'))?.click()}}
+el('find').onclick=el('current').onclick=find
+el('overview').onclick=()=>go('system')
+el('options').onclick=()=>open('view')
+el('methods').onclick=()=>open('about')
+document.querySelectorAll('.openMethods').forEach(b=>b.onclick=()=>open('about'))
+document.querySelectorAll('dialog').forEach(d=>{
+  const b=d.querySelector('.close')
+  b.innerHTML='<svg><use href="#close"/></svg>'
+  b.onclick=close
+  d.addEventListener('click',e=>{
+    const r=d.getBoundingClientRect()
+    if(e.target===d&&(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom))close()
+  })
+})
+el('fullscreen').hidden=!document.fullscreenEnabled
+el('fullscreen').onclick=()=>document.fullscreenElement?document.exitFullscreen():el('app').requestFullscreen()
+document.addEventListener('fullscreenchange',()=>{
+  el('fullscreen').title=document.fullscreenElement?'Exit full screen':'Full screen'
+  el('fullscreen').setAttribute('aria-label',el('fullscreen').title)
+})
+function resize(){
+  renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
+  renderer.setSize(stage.clientWidth,stage.clientHeight,false)
+  cam.resize(stage.clientWidth,stage.clientHeight)
+  bounds();invalidate()
+}
+function bounds(){
+  const s=stage.getBoundingClientRect()
+  boxes=['caption','zoom','scale'].map(id=>{
+    const r=el(id).getBoundingClientRect()
+    return {left:r.left-s.left,right:r.right-s.left,top:r.top-s.top,bottom:r.bottom-s.top}
+  })
+}
+new ResizeObserver(resize).observe(stage)
+new ResizeObserver(bounds).observe(el('caption'))
+prefs.forEach(input=>input.onchange=()=>{delete input.dataset.temporary;invalidate()})
+function refresh(){
+  $('#toggle use').setAttribute('href',run?'#pause':'#play')
+  el('toggle').title=(run?'Pause':'Play')+' (Space)'
+  el('toggle').setAttribute('aria-label',run?'Pause':'Play')
+  el('reverse').textContent=sign<0?'Run forwards':'Reverse time'
+  rate.replaceChildren(...rates.map(([value,label])=>new Option((sign<0?'− ':'')+label,value,false,speed===value)))
+  invalidate()
+}
+function toggle(){
+  if(!run&&(jd<=first||jd>=last))sign=jd===first?1:-1
+  run=!run;prev=performance.now();refresh()
+}
+el('toggle').onclick=toggle
+rate.onchange=()=>{speed=Number(rate.value);auto=false;invalidate()}
+el('date').onclick=()=>{
+  el('when').value=toDate(jd).toISOString().slice(0,19)
+  open('calendar')
+}
+function setDate(value){
+  jd=clamp(value,first,last);prev=performance.now()
+  locate(jd);refresh();close()
+}
+$('#calendar form').onsubmit=e=>{
+  e.preventDefault()
+  const raw=el('when').value
+  setDate(toJD(Date.parse(raw+'Z')))
+}
+el('now').onclick=()=>{speed=1;sign=1;run=true;auto=false;setDate(toJD(Date.now()))}
+el('reverse').onclick=()=>{sign*=-1;refresh();close()}
+function example(date,id){
+  speed=60;sign=1;run=false;auto=false;el('fill').checked=false
+  setDate(toJD(Date.parse(date)))
+  go(id,true)
+  const l=cam.b.pos.clone().negate().normalize().applyAxisAngle(north,-.15)
+  cam.az=Math.atan2(l.y,l.x)
+  cam.el=.20
+  invalidate()
+}
+el('solarEclipse').onclick=()=>example('2024-04-08T18:17:00Z','earth')
+el('lunarEclipse').onclick=()=>example('2025-03-14T06:58:00Z','moon')
+el('reset').onclick=()=>{
+  auto=true;sign=1;run=!cam.motion.matches
+  for(const p of prefs)p.checked=p.id!=='fill'
+  setDate(toJD(Date.now()));go('earth',true)
+}
+function dim(b){return b.metric||(b===sun?'Diameter':'Mean diameter')}
+function size(b){return km(2*b.r,b.r>=1000?5:4)}
+function caption(){
+  const v=views[cam.id],b=cam.b, links=el('links')
+  const title=v.extent?v.name:short(b)
+  links.dataset.id=cam.id
+  el('title').textContent=title;el('current').textContent=title
+  el('details').hidden=!!v.extent
+  el('measure').textContent=v.extent?'':dim(b)+' '+size(b)
+  links.replaceChildren()
+  const add=(id,label=views[id]?.name)=>{if(views[id]&&id!==cam.id)button(links,label,id)}
+  if(v.target){
+    add(v.target.id,short(v.target));add(b.id,b.name)
+  }else if(v.extent&&b===sun){
+    add(cam.id==='inner'?'system':'inner')
+    add(cam.id==='outer'?'system':'outer')
+  }else if(v.extent){
+    add(b.id)
+    if(b===byId.earth)add(cam.id==='satellites'?'earth-moons':'satellites',''+(cam.id==='satellites'?'Earth & Moon':'Satellites'))
+    else add('system','All planets')
+  }else if(b.kind==='moon'||b.kind==='craft'){
+    add(b.parent)
+    add(b.id+'-orbit','Show orbit')
+  }else if(b.id==='earth'){
+    add('earth-moons');add('satellites','Satellites');add('earth-orbit','Show orbit')
+  }else if(views[b.id+'-moons']){
+    add(b.id+'-moons','Show moons');add(b.id+'-orbit','Show orbit')
+  }else if(b===sun){
+    add('inner');add('system','All planets')
+  }else add(b.id+'-orbit','Show orbit')
+  if(partial.has(b.id)&&!v.extent){
+    const mapped=document.createElement('button')
+    mapped.textContent='Mapped side'
+    mapped.title='Face the mapped hemisphere with inspection lighting'
+    mapped.onclick=()=>{
+      cam.go(b.id,jd,true)
+      const d=(b.id==='triton'?vector(1,.62,-.05):b.id==='pluto'?vector(1,.93,.2):vector(.25,-1,0)).normalize().applyQuaternion(frame(b,jd))
+      cam.az=Math.atan2(d.y,d.x);cam.el=Math.asin(d.z)
+      if(!el('fill').checked)el('fill').dataset.temporary='1'
+      el('fill').checked=true
+      invalidate()
+    }
+    links.append(mapped)
+  }
+  el('reading').textContent=v.extent?'The view follows the centre of '+b.name+'. The scale bar measures distance at that depth.':b.name+'. '+dim(b)+' '+size(b)+'. '+(b.period?'One orbit around '+byId[b.parent].name+' takes about '+timeSpan(b.period)+'.':'')
+  bounds()
+}
+function go(id,instant=false,record=true){
+  if(!Object.hasOwn(views,id))id='earth'
+  if(cam.id!==id&&el('fill').dataset.temporary){el('fill').checked=false;delete el('fill').dataset.temporary}
+  cam.go(id,jd,instant)
+  if(!views[id].extent)universe.request(cam.b)
+  if(views[id].target||id==='satellites')el('lines').checked=true
+  if(auto)speed=views[id].speed
+  if(record&&location.hash!=='#'+id)history.pushState(null,'','#'+id)
+  caption();refresh()
+}
+window.addEventListener('hashchange',()=>go(location.hash.slice(1),false,false))
+function cycle(direction){
+  const group=quick.includes(cam.id)?quick:views[cam.id].target?all.filter(b=>b.parent===cam.b.id).map(b=>b.id+'-orbit'):views[cam.id].extent?routes:all.filter(b=>b.kind===cam.b.kind&&b.parent===cam.b.parent).map(b=>b.id)
+  const nav=group.length>1?group:views[cam.id].target?routes:all.filter(b=>b.parent===cam.b.parent).map(b=>b.id)
+  go(nav[(nav.indexOf(cam.id)+direction+nav.length)%nav.length])
+}
+el('prev').onclick=()=>cycle(-1);el('next').onclick=()=>cycle(1)
+el('details').onclick=()=>{
+  const b=cam.b,v=el('values'),more=el('related')
+  $('#facts h2').textContent=b.name
+  v.replaceChildren();more.replaceChildren()
+  const line=(a,c)=>{
+    const dt=document.createElement('dt'),dd=document.createElement('dd')
+    dt.textContent=a;dd.textContent=c;v.append(dt,dd)
+  }
+  line('Type',kind[b.kind]);line(dim(b),size(b))
+  if(b.eq&&b.eq!==b.r)line('Equatorial width',km(2*b.eq,5))
+  if(b.polar&&b.polar!==b.r)line('Polar width',km(2*b.polar,5))
+  if(b.parent){
+    line('Orbits',byId[b.parent].name)
+    line('Distance between centres',km(b.rel.length(),5))
+    line('Orbital period',timeSpan(b.period))
+    button(more,byId[b.parent].name,b.parent)
+    button(more,'Show orbit',b.id+'-orbit')
+  }
+  if(b.wRate)line('Rotation period',timeSpan(Math.abs(360/b.wRate)))
+  if(b.kind==='moon'||b.kind==='craft')line('Distance from Sun',km(b.pos.length(),5))
+  if(b.kind==='craft')line('Orbit epoch',dateFmt.format(toDate(b.epochJD)))
+  line('At',dateFmt.format(toDate(jd))+' · '+toDate(jd).toISOString().slice(11,19)+' UTC')
+  el('note').textContent=note(b)
+  for(const c of family(b.id))button(more,short(c),c.id)
+  open('facts')
+}
+function note(b){
+  if(b.kind==='craft')return 'The spacecraft follows a December 2026 orbit. Outside three days either side of the orbit epoch, its path is illustrative, even before launch. The attitude and equipment configuration are examples.'
+  if(partial.has(b.id))return 'The spacecraft mosaic covers only part of this body. Plain grey areas mark gaps in the map. The brightness and edges of the mosaic depend on the original lighting.'
+  if(scanned.has(b.id)||['vesta','bennu'].includes(b.id))return 'The shape comes from spacecraft observations. '+(b.metric?'The model is scaled along its long axis.':'The mean diameter is the diameter of a sphere of the same volume.')+' The orientation and surface shading are approximate.'
+  return ({sun:'The nominal radius is 695,700 km. The image shows the photosphere in enhanced colour. The glow outside the disc illustrates glare.',
+    earth:'The planet turns beneath a fixed cloud pattern. The same direction to the Sun determines the terminator, the visibility of city lights and the shadows of eclipses.',
+    saturn:'The main rings extend to 136,770 km from the centre. Saturn casts a shadow on them and they cast a shadow on Saturn.',
+    moon:'The Moon keeps approximately the same face towards Earth. Its distance varies along its orbit.',
+    titan:'Titan’s thick orange haze conceals its surface. The view combines a surface mosaic with an illustrative haze colour.',
+    haumea:'The three principal widths of the ellipsoid are about 2,322, 1,704 and 1,026 km. The ring is 70 km wide. Its surface colour is illustrative.',
+    eris:'This model shows the measured size with an illustrative colour. There is no resolved global surface map.',
+    makemake:'The diameter is an estimate. The reddish colour is illustrative. There is no resolved global surface map.'
+  })[b.id]||'The surface map combines observations taken at different times. Image seams, missing coverage and contrast adjustments can affect its appearance.'
+}
+const touches=new Map()
+let gesture=null
+function pair(){
+  const [a,b]=[...touches.values()]
+  return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
+}
+canvas.onpointerdown=e=>{
+  canvas.setPointerCapture(e.pointerId)
+  touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
+  gesture={move:false,shift:e.shiftKey||e.button!==0,first:touches.size===1&&{x:e.clientX,y:e.clientY}}
+  if(touches.size===2){gesture.move=true;gesture.pair=pair()}
+}
+canvas.oncontextmenu=e=>e.preventDefault()
+canvas.onpointermove=e=>{
+  const old=touches.get(e.pointerId)
+  if(!old||!gesture)return
+  const x=e.clientX,y=e.clientY
+  touches.set(e.pointerId,{x,y})
+  if(touches.size>=2){
+    const p=pair(),q=gesture.pair
+    if(q&&p.d>5&&q.d>5){cam.zoom(q.d/p.d);cam.shift(p.x-q.x,p.y-q.y)}
+    gesture.pair=p
+  }else{
+    if(!gesture.move&&Math.hypot(x-gesture.first.x,y-gesture.first.y)<4)return
+    gesture.move=true
+    if(gesture.shift)cam.shift(x-old.x,y-old.y)
+    else cam.turn(x-old.x,y-old.y)
+  }
+  invalidate()
+}
+canvas.onpointerup=e=>{
+  touches.delete(e.pointerId)
+  if(!gesture?.move&&gesture?.first&&!gesture.shift){
+    const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top
+    const hit=all.filter(({screen:s})=>s.visible&&s.r>=.38&&Math.hypot(s.x-x,s.y-y)<s.r).sort((a,b)=>a.screen.z-b.screen.z)[0]
+    if(hit&&(hit!==cam.b||views[cam.id].extent||hit.screen.r<30))go(hit.id)
+  }
+  if(!touches.size)gesture=null
+}
+canvas.onpointercancel=()=>{touches.clear();gesture=null}
+stage.addEventListener('wheel',e=>{
+  if(e.ctrlKey&&!e.deltaY)return
+  e.preventDefault()
+  const dy=clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?500:1),-500,500)
+  cam.zoom(Math.exp(dy*(e.ctrlKey?.012:.0035)));invalidate()
+},{passive:false})
+el('plus').onclick=()=>{cam.zoom(.5);invalidate()}
+el('minus').onclick=()=>{cam.zoom(2);invalidate()}
+el('fitView').onclick=()=>go(cam.id)
+window.addEventListener('keydown',e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||$('dialog[open]')||e.target.matches('input,select'))return
+  const actions={
+    ' ':toggle,'/':find,Home:()=>go('system'),f:()=>go(cam.id),'+':()=>cam.zoom(.6),'=':()=>cam.zoom(.6),'-':()=>cam.zoom(1/.6),
+    ArrowLeft:()=>cam.turn(-22,0),ArrowRight:()=>cam.turn(22,0),ArrowUp:()=>cam.turn(0,-22),ArrowDown:()=>cam.turn(0,22)
+  }
+  if(e.key===' '&&e.target.matches('button'))return
+  if(Object.hasOwn(actions,e.key)){e.preventDefault();actions[e.key]();invalidate()}
+})
+function text(node,value){if(node.textContent!==value)node.textContent=value}
+function draw(now,elapsed){
+  locate(jd)
+  cam.move(now,elapsed)
+  const {origin,dist,b,scale,id}=cam
+  background(origin,el('stars').checked)
+  universe.render(all,origin,dist,jd,el('fill').checked)
+  orbits(cam,jd,el('lines').checked)
+  markers(cam,el('names').checked,boxes)
+  renderer.render(scene,cam.camera)
+  const t=toDate(jd)
+  text($('#date span'),dateFmt.format(t));text($('#date span+span'),t.toISOString().slice(11,19)+' UTC')
+  text($('#scale span'),scale.text)
+  $('#scale div').style.width=scale.px+'px'
+  let status=''
+  if(!cam.moving&&b.screen.r>1&&b.state==='loading')status='Loading '+b.name+'…'
+  else if(b.state==='error')status='Could not load '+b.name+'. Reload to try again.'
+  else if(el('fill').checked)status='Inspection light on'
+  else if(jd===last||jd===first)status='Date limit reached'
+  else if(!cam.moving&&b.screen.r>5&&b.obscured<.001)status='In shadow'
+  const v=views[id]
+  if(v.target)text(el('measure'),timeSpan(v.target.period)+' per orbit')
+  if(b.kind==='craft')text(el('measure'),size(b)+' · '+(Math.abs(jd-b.epochJD)>3?'Representative orbit':'December 2026 orbit'))
+  const canLight=status==='In shadow'||el('fill').checked
+  text(message,status+(canLight?(el('fill').checked?' · Switch off':' · Add light'):''))
+  message.hidden=!status
+  message.disabled=!canLight
+}
+message.onclick=()=>{el('fill').checked=!el('fill').checked;invalidate()}
+function loop(now){
+  requestAnimationFrame(loop)
+  if(document.hidden)return
+  if(!dirty&&!cam.moving&&(!run||now-lastPaint<30))return
+  const delta=Math.max(0,now-prev)
+  if(run){
+    jd=clamp(jd+sign*speed*delta/86400000,first,last)
+    if(jd===first||jd===last){run=false;refresh()}
+  }
+  prev=now;dirty=false
+  draw(now,now-lastPaint);lastPaint=now
+}
+locate(jd);resize();go(location.hash.slice(1)||'earth',true,false)
+canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();message.hidden=false;message.textContent='Restoring the 3D view…'})
+canvas.addEventListener('webglcontextrestored',invalidate)
+if(params.has('review'))window.solarReview={
+  go:id=>go(id,true),setDate,view:()=>({id:cam.id,jd,auto,speed,run,sign,az:cam.az,el:cam.el,dist:cam.dist,scale:cam.scale,moving:cam.moving||dirty||!!cam.flight,
+    state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
+}
+requestAnimationFrame(loop)
+

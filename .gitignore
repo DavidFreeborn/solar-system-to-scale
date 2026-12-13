@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+*.pyc
+*.log
+.DS_Store
+assets/maps/2k_earth_*.jpg
+assets/maps/2k_moon.jpg
+assets/maps/2k_jupiter.jpg
+assets/maps/2k_mars.jpg

@@ -1,0 +1,151 @@
+THE SOLAR SYSTEM TO SCALE
+Maps, shapes and spacecraft
+
+The first edition adapts packed models and images from Orders of Magnitude.
+https://github.com/DavidFreeborn/orders-of-magnitude
+
+Spacecraft meshes from NASA 3D Resources. The ISS uses the IGOAL model.
+The orbits use US Space Command, Space-Track via CelesTrak.
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/CRAFT.md
+
+Cassini global colour mosaics of Saturn's moons, 2014. NASA/JPL-Caltech/
+Space Science Institute/Lunar and Planetary Institute. Mosaics by Paul
+Schenk. The colours include ultraviolet and infrared bands. The display
+uses 3,072 by 1,536 JPEGs derived from the NASA originals.
+Dione PIA18434 https://science.nasa.gov/resource/color-map-of-dione-2014/
+Enceladus PIA18435 https://science.nasa.gov/resource/color-map-of-enceladus-2014/
+Iapetus PIA18436 https://science.nasa.gov/resource/color-maps-of-iapetus-2014/
+Rhea PIA18438 https://science.nasa.gov/resource/color-map-of-rhea-2014/
+Tethys PIA18439 https://science.nasa.gov/resource/color-maps-of-tethys-2014/
+
+NASA 3D Resources and mission maps supply the remaining NASA-labelled
+spherical mosaics, including the icy moons, Pluto and Charon. The model
+uses neutral shading on unmapped regions of seven partial mosaics.
+https://github.com/nasa/NASA-3D-Resources
+The Ceres mosaic uses Dawn data from NASA/JPL-Caltech/UCLA/MPS/DLR/IDA.
+https://science.nasa.gov/mission/dawn/
+NASA print models were sampled radially and scaled to the reference volume.
+https://science.nasa.gov/3d-resources/asteroid-4-vesta-a/
+https://science.nasa.gov/3d-resources/asteroid-101955-bennu/
+
+Asteroid Bennu. NASA/Goddard/University of Arizona. OSIRIS-REx Camera
+Suite global panchromatic mosaic. The 1,024 × 512 preview is draped
+over a coarser radial mesh. https://svs.gsfc.nasa.gov/5069/
+
+The shape and image credits below apply to interactive models and their
+preview renderings. The contributing researchers and institutions have
+not endorsed this atlas. Models have been reoriented, scaled and packed
+for interactive display. Shading, exposure, colour and illumination are
+illustrative. Geographic registration is approximate. Interpolated map
+regions and modelled grain do not establish the presence of surface features.
+
+Shape data
+
+Phobos and Deimos — Ernst et al. (2023), CC BY 4.0.
+https://doi.org/10.1186/s40623-023-01814-7
+https://sbmt.jhuapl.edu/shared-files/
+Johns Hopkins University Applied Physics Laboratory shape downloads,
+Phobos SPC v004 at 148 m and Deimos SPC v002 at 83 m.
+Maps from NASA 3D Resources, including Viking and USGS imagery.
+https://github.com/nasa/NASA-3D-Resources
+
+The remaining 18 meshes and eight companion maps come via the Celestia
+Development Team's data collection at the following revision.
+https://github.com/CelestiaProject/CelestiaContent/tree/01ef3c4eff14e89ba23bf1cb7bdbc45693ef9ee5
+See its README and the individual data licences. File stems under models/
+are the lower-case names below. Comet 67P uses 67p.cmod.
+
+Pan, Atlas, Prometheus, Pandora, Janus, Epimetheus and Hyperion —
+Thomas, P., Joseph, J., and Ansty, T., Saturn Small Moon Shape Models V1.0,
+NASA Planetary Data System (2018). Cassini Imaging Science Subsystem.
+https://doi.org/10.26033/ewy3-jy61
+
+Mimas and Phoebe — Robert Gaskell, NASA Planetary Data System.
+https://sbn.psi.edu/pds/resource/mimasshape.html
+https://sbn.psi.edu/pds/resource/phoebeshape.html
+
+Amalthea, Thebe, Larissa and Proteus — P. Stooke, Stooke Small Body
+Shape Models V2.0, NASA Planetary Data System (2016).
+https://sbn.psi.edu/pds/resource/stkshape.html
+
+Arrokoth — Simon Porter (2024), New Horizons Porter Arrokoth Shape Model
+Collection. C. Gobat, B. Enke, M.K. Crombie, B. Keeney, J.Wm. Parker and
+K.N. Singer (eds.), NASA Planetary Data System. Local interpolation of
+the narrow contact between the two lobes. CC0 1.0.
+https://doi.org/10.26007/97r3-1e19
+
+Nix and Hydra — copyright 2021 Simon Porter, CC BY 4.0.
+https://figshare.com/articles/online_resource/Shape_Model_of_Nix/12779948
+https://figshare.com/articles/online_resource/Shape_Model_of_Hydra/12779975
+
+Itokawa — Gaskell, R., Saito, J., Ishiguro, M., Kubota, T., Hashimoto, T.,
+Hirata, N., Abe, S., Barnouin-Jha, O., and Scheeres, D., Gaskell Itokawa
+Shape Model V1.0. HAY-A-AMICA-5-ITOKAWASHAPE-V1.0. NASA Planetary Data
+System (2008). ISAS/JAXA. CC BY 4.0.
+https://sbn.psi.edu/pds/resource/itokawashape.html
+
+Comet 67P/Churyumov–Gerasimenko — ESA/Rosetta/NAVCAM, CC BY-SA 3.0 IGO.
+The converted geometry is distributed under CC BY-SA 3.0 IGO.
+https://blogs.esa.int/rosetta/2015/11/30/new-comet-shape-model/
+
+Additional surface images
+
+Mimas — NASA/JPL-Caltech/Space Science Institute. Cassini PIA17214,
+June 2017 global cylindrical mosaic, downsampled and JPEG encoded.
+https://science.nasa.gov/resource/mimas-global-map-june-2017/
+
+Celestia maps at the revision above, with paths under textures/
+  hires/arrokoth.jpg — Roman Tkachenko and Askaniy Anpilogov, 2023,
+  CC BY 3.0.
+  hires/itokawa.jpg — P. Stooke, Stooke Small Bodies Maps V3.0,
+  MULTI-SA-MULTI-6-STOOKEMAPS-V3.0, NASA PDS 2015, CC0 1.0.
+  lores/hydra.jpg and medres/nix.jpg — Askaniy Anpilogov, 2022,
+  CC BY 3.0.
+  lores/amalthea.jpg and lores/thebe.jpg — ItzImcool, 2024, CC BY 4.0.
+  medres/hyperion.jpg — ItzImcool, 2024, 2026, CC BY 4.0.
+  medres/67p.jpg — ItzImcool, 2026, ESA/Rosetta/NAVCAM, CC BY-SA IGO 3.0,
+  ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA.
+  Texture and 67P preview rendering under CC BY-SA 4.0.
+
+Solar System Scope. Earth, planet, Sun, ring, Moon and Milky Way maps,
+projected and shaded. Earth, Moon, Mars and Jupiter textures were reduced
+from the 8k versions and encoded as WebP. CC BY 4.0.
+https://www.solarsystemscope.com/textures/
+
+Licence links
+
+CC0 1.0          https://creativecommons.org/publicdomain/zero/1.0/
+CC BY 3.0        https://creativecommons.org/licenses/by/3.0/
+CC BY 4.0        https://creativecommons.org/licenses/by/4.0/
+CC BY-SA 3.0 IGO https://creativecommons.org/licenses/by-sa/3.0/igo/
+CC BY-SA 4.0     https://creativecommons.org/licenses/by-sa/4.0/
+
+The licence for each asset applies to that asset. Other parts of the atlas
+have separate credits and terms. No licence for the entire project is implied.
+
+Geometry decompression
+
+fflate 0.8.2, distributed with Three.js.
+https://github.com/101arrowz/fflate/blob/v0.8.2/LICENSE
+
+MIT License
+
+Copyright (c) 2023 Arjun Barrett
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

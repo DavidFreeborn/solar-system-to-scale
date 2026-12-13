@@ -1,0 +1,9 @@
+{
+  "name":"solar-system-to-scale",
+  "version":"1.0.0",
+  "private":true,
+  "type":"module",
+  "scripts":{"build":"node build.mjs","test":"node --test test/*.test.mjs","browser":"node test/browser.mjs"},
+  "dependencies":{"three":"0.180.0"},
+  "devDependencies":{"esbuild":"0.25.12","playwright-core":"1.58.2","sharp":"0.34.5"}
+}

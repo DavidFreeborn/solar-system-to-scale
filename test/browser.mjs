@@ -1,0 +1,148 @@
+import { chromium } from 'playwright-core'
+import { readFileSync, existsSync, readdirSync, mkdirSync } from 'node:fs'
+import { resolve, join, relative } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { homedir } from 'node:os'
+import assert from 'node:assert/strict'
+import { all, byId, toJD } from '../src/space.js'
+
+const base=fileURLToPath(new URL('..',import.meta.url))
+const cache=process.env.PLAYWRIGHT_BROWSERS_PATH||join(homedir(),'AppData/Local/ms-playwright')
+const shell=existsSync(cache)&&readdirSync(cache).filter(p=>p.startsWith('chromium_headless_shell-')).sort().reverse().map(p=>join(cache,p,'chrome-headless-shell-win64/chrome-headless-shell.exe')).find(existsSync)
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||shell||undefined,args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']})
+const remote=process.env.SOLAR_URL, directory=process.env.SOLAR_DIR||base
+const url=remote||'https://solar.test/'
+const output=process.env.SOLAR_REVIEW
+const reports=[]
+const errors=[]
+if(output)mkdirSync(output,{recursive:true})
+try{
+ const p=await browser.newPage({viewport:{width:1366,height:768},reducedMotion:'reduce',hasTouch:true})
+ p.setDefaultTimeout(25000)
+ p.on('pageerror',e=>errors.push(e.message))
+ p.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,400))})
+ if(!remote)await p.route('https://solar.test/**',route=>{
+    const f=new URL(route.request().url()).pathname.slice(1)||'index.html'
+    const path=resolve(directory,f)
+    assert(!relative(directory,path).startsWith('..'))
+    return route.fulfill({path})
+ })
+ const shot=async name=>{
+   if(output) await p.screenshot({path:join(output,name+'.jpg'),quality:91})
+ }
+ const click=s=>p.locator(s).click()
+ const ready=async id=>{
+   await p.waitForFunction(id=>{
+     const s=window.solarReview?.view()
+     if(!s||s.id!==id||s.moving||s.objects.some(o=>o.state==='loading'))return false
+     return !s.objects.some(o=>o.id===id&&!o.visible)
+   },id)
+   const s=await p.evaluate(()=>solarReview.view())
+   assert(!s.objects.some(o=>o.state==='error'),'asset error '+id)
+   assert(s.dist>0&&s.scale.px>0)
+   return s
+ }
+ const go=async id=>{await p.evaluate(id=>solarReview.go(id),id);return ready(id)}
+ const measure=async id=>{
+   const check=await p.evaluate(()=>{
+     const outside=[...document.querySelectorAll('header button,footer button,#links button,#zoom button,#rate,#title,#scale')].filter(e=>{
+       const r=e.getBoundingClientRect()
+       return r.width>0&&(r.left<-.1||r.top<0||r.right>innerWidth+.1||r.bottom>innerHeight+.1)
+     }).map(e=>e.id||e.textContent)
+     return {outside,overflow:document.body.scrollWidth-innerWidth,heading:getComputedStyle(document.querySelector('h1')).fontFamily}
+   })
+   assert.equal(check.overflow,0)
+   assert.deepEqual(check.outside,[],id)
+   assert.match(check.heading,/Garamond/)
+ }
+ await p.goto(url+'?review#earth',{waitUntil:'domcontentloaded'})
+ let s=await ready('earth')
+ assert(!s.run)
+ await p.evaluate(()=>document.fonts.ready)
+ await shot('first')
+ assert.equal(await p.locator('h1').count(),1)
+ assert.equal(await p.locator('nav.tool-navigation a').count(),1)
+ await click('#overview');await ready('system')
+ const planets=await p.locator('.target:not([hidden])').allTextContents()
+ assert(planets.includes('Neptune')&&planets.includes('Earth'),planets.join(' '))
+ await shot('overview')
+ await click('#links [data-go=inner]');await ready('inner')
+ await click('[data-key=earth]');await ready('earth')
+ await click('#links [data-go=earth-moons]');await ready('earth-moons')
+ await click('[data-key=moon]');await ready('moon')
+ await click('#details');assert.match(await p.locator('#values').innerText(),/3,474.8/)
+ await p.keyboard.press('Escape')
+ await click('#find')
+ await p.fill('#query','Enceladus');await p.keyboard.press('Enter');await ready('enceladus')
+ await click('#links [data-go=enceladus-orbit]');await ready('enceladus-orbit')
+ await click('#find');await p.fill('#query','ISS');await p.keyboard.press('Enter');await ready('iss')
+ await click('#links [data-go=iss-orbit]');await ready('iss-orbit')
+ await shot('station-orbit')
+ assert(await p.locator('[data-key=iss]').isVisible())
+ await click('#options');await click('#names');await click('#lines');await click('#fill')
+ await p.keyboard.press('Escape')
+ assert.equal(await p.locator('.target:visible').count(),0)
+ await click('#options');await click('#reset');await ready('earth')
+ await click('#date');await click('#solarEclipse');await ready('earth');await shot('solar-eclipse')
+ await click('#date');await click('#lunarEclipse');s=await ready('moon')
+ assert(s.objects.find(o=>o.id==='moon').shadow<.001)
+ await shot('lunar-eclipse')
+ await p.selectOption('#rate','3600')
+ const jd=s.jd
+ await click('#toggle')
+ await p.waitForFunction(jd=>solarReview.view().jd>jd+.003,jd)
+ await click('#toggle')
+ await click('#date');await click('#reverse')
+ const after=await p.evaluate(()=>solarReview.view().jd)
+ await click('#toggle');await p.waitForFunction(after=>solarReview.view().jd<after-.002,after);await click('#toggle')
+ await click('#date');await p.fill('#when','2026-12-13T12:00');await click('#calendar [type=submit]')
+ const fixed=toJD(Date.UTC(2026,11,13,12))
+ assert.equal((await ready('moon')).jd,fixed)
+ await go('earth')
+ await p.focus('#space')
+ await p.keyboard.press('ArrowLeft')
+ await p.mouse.move(680,390);await p.mouse.wheel(0,180)
+ await p.waitForFunction(()=>solarReview.view().dist>36000)
+ await p.keyboard.press('f')
+ s=await ready('earth')
+ await p.mouse.move(660,350);await p.mouse.down();await p.mouse.move(730,350,{steps:4});await p.mouse.up()
+ await p.waitForFunction(a=>solarReview.view().az<a-.1,s.az)
+ await p.keyboard.press('/')
+ assert(await p.locator('#query').evaluate(node=>document.activeElement===node))
+ await p.keyboard.press('Escape')
+ await p.evaluate(()=>document.activeElement.blur())
+ await p.keyboard.press('Home');await ready('system')
+ await p.emulateMedia({reducedMotion:'no-preference'})
+ await click('#find');await p.fill('#query','Saturn');await p.keyboard.press('Enter')
+ await ready('saturn');await shot('saturn')
+ await p.emulateMedia({reducedMotion:'reduce'})
+ await click('#methods')
+ await p.locator('#about article a').last().scrollIntoViewIfNeeded()
+ await p.keyboard.press('Escape')
+ for(const [width,height] of [[1024,768],[768,1024],[390,844],[844,390],[1280,480],[640,400],[320,568]]){
+   await p.setViewportSize({width,height});await p.waitForTimeout(110)
+   for(const id of ['earth','system','satellites']){
+     await go(id);await measure(id)
+     if(width===390||id==='earth')await shot(width+'-'+id)
+   }
+   await p.tap('#find');await p.fill('#query','Triton');await p.tap('#results [data-go=triton]');await ready('triton')
+   await click('#options');await click('.openMethods:visible');await p.keyboard.press('Escape')
+   reports.push(width+'x'+height)
+ }
+ console.log('Navigation, keyboard, touch selection, reduced motion, time, shadow and reflow checks:',reports)
+ if(process.env.ALL_MODELS){
+   await p.setViewportSize({width:640,height:540})
+   await p.evaluate(t=>solarReview.setDate(t),toJD(Date.UTC(2026,11,13,13,40)))
+   for(const b of all){
+     const s=await go(b.id)
+     assert.equal(s.state,'ready')
+     await shot('model-'+b.id)
+   }
+   console.log('Rendered',all.length,'objects')
+ }
+ assert.deepEqual(errors,[])
+ console.log('PASS',url)
+}finally{
+ if(errors.length)console.error(errors.slice(0,5))
+ await browser.close()
+}

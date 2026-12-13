@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>The Solar System to scale | David Freeborn</title>
+<meta name="description" content="Explore a three-dimensional model of the Solar System. Follow planets, moons and spacecraft at their relative sizes and distances, and change the speed of time.">
+<meta name="theme-color" content="#050910">
+<link rel="canonical" href="ROOT_URL">
+<meta property="og:type" content="website">
+<meta property="og:title" content="The Solar System to scale">
+<meta property="og:description" content="Travel from Earth to the outer planets and follow the motions of moons and spacecraft on one physical scale.">
+<meta property="og:url" content="ROOT_URL">
+<meta property="og:image" content="ROOT_URLpreview.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="solar.svg" type="image/svg+xml">
+<style id="tool-shell">@font-face{font-family:"EB Garamond";font-style:normal;font-weight:400 800;font-display:swap;src:url(assets/serif.woff2) format("woff2")}
+TOOL_SHELL
+</style>
+<link rel="stylesheet" href="solar.css">
+<script defer src="solar.js"></script>
+</head>
+<body class="tool-page">
+<svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
+<symbol id="lens" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></symbol>
+<symbol id="orbit" viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="11" ry="6" transform="rotate(-32 12 12)"/><circle cx="12" cy="12" r="2" fill="currentColor"/><circle cx="17.4" cy="4.6" r="1.8" fill="currentColor"/></symbol>
+<symbol id="play" viewBox="0 0 24 24"><path d="M7 4 20 12 7 20Z" fill="currentColor"/></symbol>
+<symbol id="pause" viewBox="0 0 24 24"><path d="M8 4v16M16 4v16" stroke-width="4"/></symbol>
+<symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 11v6M12 7v.3" stroke-width="2.3"/></symbol>
+<symbol id="fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m6 0h5v-5"/><circle cx="12" cy="12" r="4"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M2 6h4m5 0h11M2 18h11m5 0h4"/><circle cx="8.5" cy="6" r="2.5"/><circle cx="15.5" cy="18" r="2.5"/></symbol>
+<symbol id="expand" viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m6 0h6v-6"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M5 19 19 5"/></symbol>
+<symbol id="chevron" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+</defs></svg>
+<main id="app">
+<header>
+  <nav class="tool-navigation" aria-label="Interactive tools"><a href="https://www.davidpeterwallisfreeborn.com/fun/" title="Back to Interactive Tools">← Back to Interactive Tools</a></nav>
+  <h1>The Solar System <i>to scale</i></h1>
+  <div class="actions">
+    <button id="overview" title="All eight planets (Home)"><svg><use href="#orbit"/></svg>Overview</button>
+    <button id="find" title="Find a planet, moon or spacecraft (/)"><svg><use href="#lens"/></svg>Find</button>
+    <button id="options" aria-label="View settings" title="View settings"><svg><use href="#sliders"/></svg></button>
+    <button id="fullscreen" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
+  </div>
+</header>
+<section id="stage" aria-label="Interactive three-dimensional model">
+  <canvas id="space" tabindex="0" aria-label="Rotate with the arrow keys, zoom with plus and minus, or press slash to find an object." aria-describedby="reading"></canvas>
+  <div id="labels"></div>
+  <div id="caption">
+    <div class="name"><h2 id="title" aria-live="polite"></h2><button id="details" aria-label="Object details" title="Object details"><svg><use href="#info"/></svg></button></div>
+    <div id="measure"></div>
+    <div id="links"></div>
+  </div>
+  <div id="zoom">
+    <button id="plus" title="Zoom in (+)" aria-label="Zoom in">+</button>
+    <button id="fitView" title="Centre and fit the view (F)" aria-label="Centre and fit the view"><svg><use href="#fit"/></svg></button>
+    <button id="minus" title="Zoom out (−)" aria-label="Zoom out">−</button>
+  </div>
+  <div id="scale" title="Scale in the plane through the centre of the view"><span></span><div></div></div>
+  <button id="message" aria-live="polite" disabled>Loading the Solar System…</button>
+  <p id="reading" class="sr"></p>
+</section>
+<footer>
+  <div id="switch">
+    <button id="prev" aria-label="Previous object" title="Previous object"><svg><use href="#chevron"/></svg></button>
+    <button id="current" title="Find another object"></button>
+    <button id="next" aria-label="Next object" title="Next object"><svg><use href="#chevron"/></svg></button>
+  </div>
+  <div id="clock">
+    <button id="date" title="Set date and time (UTC)" aria-label="Set date and time in UTC"><span></span><span></span></button>
+    <button id="toggle" aria-label="Pause" title="Pause (Space)"><svg><use href="#pause"/></svg></button>
+    <label><span class="sr">Time speed</span><select id="rate" title="Time speed"></select></label>
+  </div>
+  <button id="methods">Model and methodology</button>
+</footer>
+<dialog id="search"><div class="heading"><h2>Find an object</h2><button class="close" aria-label="Close"></button></div>
+  <input type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" id="query">
+  <div id="results"></div>
+</dialog>
+<dialog id="view"><div class="heading"><h2>View settings</h2><button class="close" aria-label="Close"></button></div>
+  <label><input type="checkbox" checked id="names">Names and markers</label>
+  <label><input type="checkbox" checked id="lines">Orbital paths</label>
+  <label><input type="checkbox" checked id="stars">Star field</label>
+  <label><input type="checkbox" id="fill">Light the dark side for inspection</label>
+  <button id="reset">Reset view and time</button>
+  <button class="openMethods">Model and methodology</button>
+</dialog>
+<dialog id="facts"><div class="heading"><h2></h2><button class="close" aria-label="Close"></button></div>
+  <dl id="values"></dl><p id="note"></p><div class="row" id="related"></div>
+  <button class="openMethods">Model and methodology</button>
+</dialog>
+<dialog id="calendar"><div class="heading"><h2>Date and time</h2><button class="close" aria-label="Close"></button></div>
+  <form><label for="when">Universal time (UTC)</label>
+  <input type="datetime-local" min="1900-01-01T00:00" max="2100-01-01T00:00" step="1" id="when" required>
+  <div class="row"><button type="submit">Set time</button><button type="button" id="now">Now</button><button type="button" id="reverse">Reverse time</button></div>
+  </form>
+  <h3>Eclipses</h3>
+  <button id="solarEclipse">Moon’s shadow on Earth · 8 April 2024</button>
+  <button id="lunarEclipse">Earth’s shadow on the Moon · 14 March 2025</button>
+</dialog>
+<dialog id="about"><div class="heading"><h2>Model and methodology</h2><button class="close" aria-label="Close"></button></div>
+  <article>METHODS</article>
+</dialog>
+<noscript>Enable JavaScript to explore this three-dimensional model.</noscript>
+</main>
+</body>
+</html>
