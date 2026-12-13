@@ -26,12 +26,12 @@ const data = [
     'In 1991 Galileo gave us our first close look at an asteroid as it passed Gaspra on the way to Jupiter.'],
   ['halley', 'Halley’s Comet', 15.2151, 270,66.56071,0,360/7.4,
     'Halley travels around the Sun in the opposite direction to the planets. The model shows the nucleus and simplifies its tumbling motion.'],
-  ['tempel', 'Tempel 1', 7.6, 255,64.5,(69.2-212.807*(2455607.69466-2451545))%360,212.807,
-    'In 2005 Deep Impact sent a probe into this comet. Stardust photographed the impact site in 2011. The model approximates the shape of the nucleus.'],
-  ['wild', 'Wild 2', 5.5, 105,-13,0,0,
-    'In 1974 Jupiter deflected Wild 2 onto a path much closer to the Sun. The model fits an ellipsoid to Stardust’s measurements. The spin period is uncertain.'],
-  ['hartley', 'Hartley 2', 2.33, 270,66.56071,0,8640/18.1,
-    'EPOXI photographed two uneven lobes joined by a smooth waist. The model approximates this outline and the comet’s complex rotation.']
+  ['tempel', 'Tempel 1', 7.54663, 255,64.5,(69.2-212.807*(2455607.69466-2451545))%360,212.807,
+    'The shape combines images from two visits. In 2005 Deep Impact sent a probe into the comet. Stardust photographed the impact site in 2011.'],
+  ['wild', 'Wild 2', 5.36842, 105,-13,0,0,
+    'Stardust saw steep pits in the sunlit face. The smooth areas on the far side lie beyond the camera’s coverage. The spin period is uncertain.'],
+  ['hartley', 'Hartley 2', 2.34500, 237.10,-50.10,(98.46719-3960.08394676*8640/18.1)%360,8640/18.1,
+    'The EPOXI images reveal two unequal lobes joined by a smooth waist. The model follows the measured shape and simplifies the comet’s tumbling motion.']
 ]
 
 export const minors = data.map(([id,name,length,ra,dec,w0,wRate,description])=>{
@@ -50,46 +50,27 @@ export function minorPosition(id,jd) {
 }
 
 const dir='./assets/minor/'
-const mapped = {eros:3.4,gaspra:2.8,ida:4.2,lutetia:1.8,mathilde:16}
+const mapped = {eros:3.4,gaspra:2.8,ida:4.2,lutetia:1.8,mathilde:16,vesta:2.25,ceres:.87}
 const tints = {eros:0xf5e3d0,gaspra:0xffead7,ida:0xf4e4d4,lutetia:0xf4ede3,mathilde:0xeee6df,
-  hygiea:0x898681,pallas:0xa39f9a,psyche:0xa79f96,halley:0x84776a}
-
-// For these three comet nuclei use measured dimensions and explicitly
-// simplified profiles. Hartley 2 has a narrower neck and unequal lobes.
-function profile(id) {
-  const g = new T.SphereGeometry(1,128,80)
-  if(id==='wild')return g.scale(1,1.65/2.75,2/2.75)
-  if(id==='tempel')return g.scale(1,4.9/7.6,6/7.6)
-  const p=g.attributes.position
-  for(let i=0;i<p.count;i++){
-    const x=p.getX(i)
-    const s=(.297 + .25*x*x - .06*x - .116*Math.exp(-((x-.09)**2)/.06))
-    p.setXYZ(i,x,p.getY(i)*s,p.getZ(i)*s*1.08)
-  }
-  g.computeVertexNormals()
-  return g
-}
+  hygiea:0x898681,pallas:0xa39f9a,psyche:0xa79f96,halley:0x84776a,
+  ceres:0xfffefc,vesta:0xfffaf4,tempel:0x887e75,wild:0x918981,hartley:0x91877d}
 
 export async function minorModel(id) {
-  if (!tracks[id]) throw RangeError('Unknown minor body')
-  let geometry,texture=null
-  if (['tempel','wild','hartley'].includes(id)) geometry=profile(id)
-  else {
-    const [raw,map] = await Promise.all([
-      fetch(dir+id+'.bin').then(r=>{
-        if(!r.ok)throw Error('Missing shape for '+id)
-        return r.arrayBuffer()
-      }),
-      mapped[id] ? new T.TextureLoader().loadAsync(dir+id+'.jpg') : null
-    ])
-    geometry=readFacets(raw).scale(2,2,2)
-    if(map) {
-      map.colorSpace=T.SRGBColorSpace
-      map.flipY=false
-      map.wrapS=T.RepeatWrapping
-      map.anisotropy=4
-      texture=map
-    }
+  const dawn=id==='ceres'||id==='vesta'
+  if (!dawn&&!tracks[id]) throw RangeError('Unknown minor body')
+  const [raw,texture] = await Promise.all([
+    fetch(dir+id+'.bin').then(r=>{
+      if(!r.ok)throw Error('Missing shape for '+id)
+      return r.arrayBuffer()
+    }),
+    mapped[id] ? new T.TextureLoader().loadAsync(dir+id+(dawn?'.webp':'.jpg')) : null
+  ])
+  const geometry=readFacets(raw).scale(2,2,2)
+  if(texture) {
+    texture.colorSpace=T.SRGBColorSpace
+    texture.flipY=false
+    texture.wrapS=T.RepeatWrapping
+    texture.anisotropy=4
   }
-  return {geometry,texture,tint:tints[id]??0x8f8276,exposure:mapped[id]||1,rocky:true}
+  return {geometry,texture,tint:tints[id],exposure:mapped[id]||1,rocky:true}
 }

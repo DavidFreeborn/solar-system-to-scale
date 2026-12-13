@@ -20,7 +20,7 @@ https://pds-geosciences.wustl.edu/mgs/urn-nasa-pds-mgs_mola_topography_derived/m
 Pluto and Charon. New Horizons LORRI and MVIC global mosaics, July 2017.
 NASA, Johns Hopkins University Applied Physics Laboratory, Southwest
 Research Institute and Lunar and Planetary Institute. Distributed by USGS
-Astrogeology. Reduced to 4096 × 2048 for display. Pluto combines the
+Astrogeology. Reduced to 4,096 and 8,192 pixels across. Pluto combines the
 intensity map with colour from the earlier NASA mosaic. Charon uses a
 slight warm tint. The mosaics contain shadows and gaps.
 https://astrogeology.usgs.gov/search/map/pluto_new_horizons_lorri_mvic_global_mosaic_300m
@@ -50,20 +50,67 @@ uses neutral shading on unmapped regions of eight partial mosaics.
 https://github.com/nasa/NASA-3D-Resources
 The Ceres mosaic uses Dawn data from NASA/JPL-Caltech/UCLA/MPS/DLR/IDA.
 https://science.nasa.gov/mission/dawn/
-NASA print models were sampled radially and scaled to the reference volume.
-https://science.nasa.gov/3d-resources/asteroid-4-vesta-a/
-https://science.nasa.gov/3d-resources/asteroid-101955-bennu/
+Maps in assets/detail. See SURFACES.md for methods, source grids and the
+review of all 86 objects. The licence links below apply to individual
+contributions. Credit for the source images stays with their authors.
+https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/SURFACES.md
 
-Asteroid Bennu. NASA/Goddard/University of Arizona. OSIRIS-REx Camera
-Suite global panchromatic mosaic. The 1,024 × 512 preview is draped
-over a coarser radial mesh. https://svs.gsfc.nasa.gov/5069/
+Mercury. MESSENGER MDIS global colour mosaic v3 and global elevation
+model v2. NASA, Johns Hopkins University Applied Physics Laboratory,
+Carnegie Institution of Washington, USGS Astrogeology and collaborators.
+https://astrogeology.usgs.gov/search/map/mercury_messenger_mdis_global_color_mosaic_665m
+https://astrogeology.usgs.gov/search/map/mercury_messenger_global_dem_665m
+
+Io, Europa, Ganymede and Callisto. Voyager and Galileo SSI mosaics,
+NASA/JPL and USGS Astrogeology. Ganymede and Io use colour composites.
+https://astrogeology.usgs.gov/search/map/io_galileo_ssi_voyager_color_merged_global_mosaic_1km
+https://astrogeology.usgs.gov/search/map/europa_voyager_galileo_ssi_global_mosaic_500m
+https://astrogeology.usgs.gov/search/map/ganymede_voyager_galileo_ssi_color_global_mosaic_1_4km
+https://astrogeology.usgs.gov/search/map/callisto_galileo_voyager_global_mosaic_1km
+
+Triton. Paul Schenk, Lunar and Planetary Institute, NASA and JPL-Caltech,
+Voyager 2, PIA18668. Phoebe. NASA/JPL/Space Science Institute,
+Cassini PIA07775, cropped to the map and re-encoded.
+https://science.nasa.gov/resource/map-of-triton/
+https://science.nasa.gov/resource/map-of-phoebe-december-2005/
+
+Bennu. OSIRIS-REx Laser Altimeter global shape v21. NASA, Canadian Space
+Agency, York University and the OSIRIS-REx team. Converted for WebGL.
+https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds
+
+Unmodified JPEG maps from the Celestia project. The renderer applies
+lighting, orientation and colour adjustments at display time.
+https://github.com/CelestiaProject/CelestiaContent/tree/01ef3c4eff14e89ba23bf1cb7bdbc45693ef9ee5/textures
+
+CC BY 3.0
+Jupiter, 2018 Askaniy Anpilogov. NASA/JPL-Caltech/SSI/Southwest Research
+Institute/Malin Space Science Systems/Italian Space Agency (ASI)/Italian
+National Institute for Astrophysics (INAF)/JIRAM/Björn Jónsson.
+Saturn, 2019 Askaniy Anpilogov. NASA/JPL-Caltech/Björn Jónsson.
+Bennu, 2023 Askaniy Anpilogov. Lunar and Planetary Laboratory,
+University of Arizona.
+Phobos, 2019 Askaniy Anpilogov. Phil Stooke, PDS archive cited below.
+
+CC BY 4.0
+Titan clouds, Gordan Ugarković, Kevin M. Gill, 2025 ShadowDragon777
+and 2026 AstroChara.
+
+CC BY-SA 4.0
+Ariel, 2024–2026 ItzImcool. Miranda, Oberon, Titania and Umbriel,
+2025–2026 ItzImcool. All five also credit 2020 Paul Schenk and
+NASA/JPL/Ted Stryk. Umbriel also credits 2006 Phil Stooke.
+
+Deimos (CC0 1.0), Janus, Epimetheus and Prometheus. Stooke, P.,
+Stooke Small Bodies Maps V3.0, MULTI-SA-MULTI-6-STOOKEMAPS-V3.0.
+NASA Planetary Data System, 2015. See also Celestia's texture credits.
+https://github.com/CelestiaProject/CelestiaContent/blob/01ef3c4eff14e89ba23bf1cb7bdbc45693ef9ee5/README.md
 
 The shape and image credits below apply to interactive models and their
 preview renderings. The contributing researchers and institutions have
 not endorsed this atlas. Models have been reoriented, scaled and packed
 for interactive display. Shading, exposure, colour and illumination are
 illustrative. Geographic registration is approximate. Interpolated map
-regions and modelled grain do not establish the presence of surface features.
+regions can hide gaps in the original observations.
 
 Shape data
 
@@ -72,8 +119,7 @@ https://doi.org/10.1186/s40623-023-01814-7
 https://sbmt.jhuapl.edu/shared-files/
 Johns Hopkins University Applied Physics Laboratory shape downloads,
 Phobos SPC v004 at 148 m and Deimos SPC v002 at 83 m.
-Maps from NASA 3D Resources, including Viking and USGS imagery.
-https://github.com/nasa/NASA-3D-Resources
+The maps use the Stooke archive credited above.
 
 The remaining 18 meshes and eight companion maps come via the Celestia
 Development Team's data collection at the following revision.
@@ -133,9 +179,10 @@ Celestia maps at the revision above, with paths under textures/
   ESA/Rosetta/MPS for OSIRIS Team MPS/UPD/LAM/IAA/SSO/INTA/UPM/DASP/IDA.
   Texture and 67P preview rendering under CC BY-SA 4.0.
 
-Solar System Scope. Earth, planet, Sun, ring and Moon maps, reprojected
-and shaded. Earth, Moon and Mars use 4k and 8k WebP textures. Jupiter
-uses a 4k WebP. Neptune uses a lower-contrast blue-green palette. CC BY 4.0.
+Solar System Scope. Earth, Moon, Mars, Sun, Venus, Uranus, Neptune and
+Saturn ring maps, reprojected and shaded. Earth, Moon and Mars use 4k
+and 8k WebP textures. The Sun and Venus use 4k images. Neptune uses a
+lower-contrast blue-green palette. CC BY 4.0.
 https://www.solarsystemscope.com/textures/
 
 Licence links

@@ -31,6 +31,14 @@ for(const b of all){
 }
 const ringRatio=b=>['saturn','haumea'].includes(b.id)?ranges[b.id].at(-1)[1]/b.r:1
 const fit=b=>b.mission?1.28:b.minor?1.12:ringRatio(b)>1?ringRatio(b)*.89:({iss:1.14,hubble:1.24,chandra:1.16,pan:1.55,atlas:1.7,prometheus:1.8,pandora:1.54,epimetheus:1.37,janus:1.3,amalthea:1.58,thebe:1.23,hyperion:1.32,nix:1.47,hydra:1.48,phobos:1.28,deimos:1.35,proteus:1.16,larissa:1.16,mimas:1.05,vesta:1.14,bennu:1.13,phoebe:1.14,comet:1.09,itokawa:1.07,arrokoth:1.04})[b.id]||1
+// Target-to-camera directions in body axes, chosen from mapped coverage.
+export const detailedSides={
+  ...Object.fromEntries(['miranda','ariel','umbriel','titania','oberon'].map(id=>[id,[.22,1,.08]])),
+  triton:[.32,-.5,1],pluto:[-1,.36,.1],charon:[1,.34,.08],
+  wild:[-.48,.877,0],tempel:[.625,.66,-.415],hartley:[-.2,.71,.675],halley:[.8,.12,-.59],
+  arrokoth:[.08,-.985,-.15],ida:[-.31,.38,-.87],mathilde:[.3,.32,-.9],gaspra:[.1,.82,-.56],
+  lutetia:[.42,.9,-.11],comet:[-.22,.16,-.96],itokawa:[.12,.38,.92]
+}
 function pose(view,jd){
   const {body:b,extent}=view
   const d=vector()
@@ -61,6 +69,15 @@ function pose(view,jd){
     if(['haumea','saturn','uranus'].includes(b.id)){
       const pole=vector(0,1).applyQuaternion(frame(b,jd))
       d.addScaledVector(pole,(pole.dot(l)<0?-.41:.41)-d.dot(pole))
+    }
+    // Bias the opening angle towards coverage while retaining at least
+    // 70% of the apparent illuminated disc. Never change the Sun or date.
+    if(detailedSides[b.id]){
+      const face=vector(...detailedSides[b.id]).normalize().applyQuaternion(frame(b,jd))
+      const cos=clamp(l.dot(face),-1,1)
+      const angle=Math.min(1.13,.82*Math.acos(cos))
+      const side=face.addScaledVector(l,-cos)
+      if(side.lengthSq()>.0001)d.copy(l).multiplyScalar(Math.cos(angle)).addScaledVector(side.normalize(),Math.sin(angle))
     }
     if(b.mission){
       // Avoid foreshortening long arrays in the initial instrument view.

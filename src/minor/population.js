@@ -62,6 +62,7 @@ const vertexShader=`
   attribute vec4 orbit;
   uniform vec3 eye, strength;
   uniform float elapsed, scaleAU, dpi;
+  uniform bool colour;
   varying vec4 ink;
   void main(){
     float M=mod(orbit.x+elapsed*orbit.y+PI,2.*PI)-PI;
@@ -74,6 +75,7 @@ const vertexShader=`
     #include <logdepthbuf_vertex>
     ink=orbit.w<.5?vec4(.86,.74,.57,strength.x):
         orbit.w<1.5?vec4(.49,.91,.78,strength.y):vec4(.63,.82,.95,strength.z);
+    if(!colour)ink.rgb=vec3(.77,.77,.77);
     gl_PointSize=max(1.0,dpi*(orbit.w<.5?1.65:2.15));
   }
 `
@@ -93,7 +95,7 @@ function makeLayer(data){
   geometry.setAttribute('position',new T.BufferAttribute(data.A,3))
   geometry.setAttribute('minorAxis',new T.BufferAttribute(data.B,3))
   geometry.setAttribute('orbit',new T.BufferAttribute(data.params,4))
-  const uniforms={eye:{value:new T.Vector3()},strength:{value:new T.Vector3()},
+  const uniforms={colour:{value:false},eye:{value:new T.Vector3()},strength:{value:new T.Vector3()},
     elapsed:{value:0},scaleAU:{value:1},dpi:{value:1}}
   const material=new T.ShaderMaterial({vertexShader,fragmentShader,uniforms,
     transparent:true,depthWrite:false})
@@ -142,6 +144,7 @@ export function population(scene,invalidate) {
     }
     layer.visible=true
     const u=layer.material.uniforms
+    u.colour.value=!!mode.colour
     u.eye.value.copy(cam.origin).multiplyScalar(1/AU)
     u.dpi.value=Math.min(globalThis.devicePixelRatio||1,2)
     u.scaleAU.value=1/d

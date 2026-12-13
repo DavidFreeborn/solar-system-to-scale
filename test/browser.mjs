@@ -4,6 +4,9 @@ import { resolve, join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { homedir } from 'node:os'
 import assert from 'node:assert/strict'
+import {models as historicalModels} from '../src/history/models.js'
+import {article} from '../src/articles.js'
+import {writeFileSync} from 'node:fs'
 import {moments} from '../src/events.js'
 import { all, byId, toJD } from '../src/space.js'
 
@@ -36,7 +39,7 @@ try{
  const ready=async id=>{
    await p.waitForFunction(id=>{
      const s=window.solarReview?.view()
-     if(!s||s.id!==id||s.moving||s.objects.some(o=>o.state==='loading'))return false
+     if(!s||s.id!==id||s.moving||s.pending||s.objects.some(o=>o.state==='loading'))return false
      return !s.objects.some(o=>o.id===id&&!o.visible)
    },id)
    const s=await p.evaluate(()=>solarReview.view())
@@ -65,6 +68,20 @@ try{
  assert.equal(await p.locator('h1').count(),1)
  assert.equal(await p.locator('nav.tool-navigation a').count(),1)
  await click('#overview');await ready('system')
+ await click('#options')
+ assert(!await p.isChecked('#colours'))
+ await click('#colours');assert(await p.locator('#app.coloured').count())
+ await click('#allNames');assert.equal(await p.locator('#layers input[id^="names-"]:checked').count(),6)
+ await click('#allOrbits');assert.equal(await p.locator('#layers input[id^="lines-"]:checked').count(),6)
+ await click('#allNames');await click('#allOrbits')
+ assert.equal(await p.locator('#layers input:checked').count(),0)
+ await click('#defaults');assert(!await p.isChecked('#colours'));await p.keyboard.press('Escape')
+ await ready('system');assert.equal(await p.locator('#labelToggle').getAttribute('aria-pressed'),'true')
+ await click('#natural');assert((await ready('system')).natural)
+ assert.equal(await p.locator('.target:visible').count(),0)
+ await click('#natural');assert(!(await ready('system')).natural)
+ await click('#pathToggle');assert(!(await ready('system')).paths.length)
+ await click('#restore');assert((await ready('system')).paths.length>0)
  const planets=await p.locator('.target:not([hidden])').allTextContents()
  assert(planets.includes('Neptune')&&planets.includes('Earth'),planets.join(' '))
  await shot('overview')
@@ -72,7 +89,7 @@ try{
  await click('[data-key=earth]');await ready('earth')
  await click('#links [data-go=earth-moons]');await ready('earth-moons')
  await click('[data-key=moon]');await ready('moon')
- await click('#details');assert.match(await p.locator('#values').innerText(),/3,474.8/)
+ await click('#details');assert.equal(await p.locator('#wiki').getAttribute('href'),article(byId.moon));assert.match(await p.locator('#values').innerText(),/3,474.8/)
  await p.keyboard.press('Escape')
  await click('#find')
  await p.fill('#query','Enceladus');await p.keyboard.press('Enter');await ready('enceladus')
@@ -200,7 +217,8 @@ try{
    await click('#observer [type=submit]')
    assert.equal((await ready('saturn')).observer,'earth')
    await click('#models');await p.waitForSelector('#hist[open]')
-   for(const [i,name] of [[0,'antikythera'],[1,'ptolemy'],[8,'kepler']]){
+   for(const name of ['eudoxus','antikythera','ptolemy','tycho','copernicus','kepler','ellipse']){
+     const i=historicalModels.findIndex(m=>m.key===name)
      await click('#hist-list [data-index="'+i+'"]');await p.waitForTimeout(280);await shot(name)
    }
    await p.keyboard.press('Escape');await ready('saturn')
@@ -213,7 +231,7 @@ try{
      await shot('event-'+key)
    }
    await p.setViewportSize({width:390,height:844})
-   await p.tap('#models');await p.selectOption('#hist-model','4');await shot('ibn')
+   await p.tap('#models');await p.selectOption('#hist-model',{label:'Ibn al-Shāṭir'});await shot('ibn')
    await p.tap('#hist-exit')
    await p.tap('#events');await p.tap('#pluto15');await ready('pluto');await shot('new-horizons')
    await p.tap('#events');await p.tap('#halley86');assert(!(await ready('halley-orbit')).natural)
@@ -223,11 +241,40 @@ try{
  }
  if(process.env.ALL_MODELS){
    await p.setViewportSize({width:640,height:540})
-   await p.evaluate(t=>solarReview.setDate(t),toJD(Date.UTC(2026,11,13,13,40)))
+   const audit=[]
    for(const b of all){
+     // Leaving a spacecraft may have shifted the clock back to its mission.
+     if(!b.mission)await p.evaluate(t=>solarReview.setDate(t),toJD(Date.UTC(2026,11,13,13,40)))
      const s=await go(b.id)
      assert.equal(s.state,'ready')
      await shot('model-'+b.id)
+     if(b.id==='titan'){
+       await p.locator('#links button').filter({hasText:'Surface map'}).click()
+       await ready(b.id);await shot('surface-titan')
+       await p.locator('#links button').filter({hasText:'Show haze'}).click()
+     }
+     await click('#details')
+     assert.equal(await p.locator('#wiki').getAttribute('href'),article(b))
+     await p.keyboard.press('Escape')
+     const record=await p.evaluate(()=>solarReview.meshReport())
+     assert(record.triangles>0&&!record.failed,b.name)
+     audit.push({id:b.id,name:b.name,...record})
+     if(output)writeFileSync(join(output,'graphics.json'),JSON.stringify(audit,null,2))
+     if(process.env.SURFACES){
+       const detail=p.locator('#links button').filter({hasText:/Detailed side|Mapped side/})
+       if(await detail.count())await detail.click()
+       else {
+         await p.evaluate(()=>{
+           const light=document.getElementById('fill')
+           if(!light.checked)light.click()
+         })
+         await p.mouse.move(100,277);await p.mouse.down()
+         const height=await p.locator('#space').evaluate(e=>e.clientHeight)
+         await p.mouse.move(100+height*Math.PI/4.1,277,{steps:2});await p.mouse.up()
+       }
+       await ready(b.id);await shot('second-'+b.id)
+       await p.evaluate(()=>{const light=document.getElementById('fill');if(light.checked)light.click()})
+     }
    }
    console.log('Rendered',all.length,'objects')
  }

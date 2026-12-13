@@ -1,4 +1,5 @@
 import {deg, tau, offset, origin as O, ibn, ellipse, layers, shells} from './geometry.js'
+import {eudoxus} from './eudoxus.js'
 
 export const planets=['Mercury','Venus','Mars','Jupiter','Saturn']
 export const order=['Moon','Mercury','Venus','Sun','Mars','Jupiter','Saturn']
@@ -14,15 +15,25 @@ const eccentric=[3,1.25,6,2.75,3+25/60]
 const epicycle=[22.5,43+1/6,39.5,11.5,6.5]
 // Independent deferents have no common distance unit in the Almagest.
 // Lay them out by astronomical order, preserving every local ratio.
-const belts={Moon:.39,Mercury:.95,Venus:1.51,Sun:2.01,Mars:2.67,Jupiter:3.76,Saturn:4.66}
+const belts={Moon:.58,Mercury:1.29,Venus:1.98,Sun:2.84,Mars:3.65,Jupiter:5.43,Saturn:7.17}
 const advance=(days,P,a=0)=>tau*days/P+deg*a
 const direction=(a,b=O)=>atan2(a[1]-b[1],a[0]-b[0])
 const dist=(a,b=O)=>hypot(a[0]-b[0],a[1]-b[1])
 const sample=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
 const resize=(p,f)=>p.map(x=>x*f)
 const translated=(a,b)=>[a[0]+b[0],a[1]+b[1]]
-const sunAngle=t=>advance(t,365.25,341)
+const sex=(...digits)=>digits.reduceRight((r,n)=>n+r/60,0)
+// Almagest IV.3 and IX.3. The first two planetary entries are the
+// motions in anomaly. The other three are motions in longitude.
+export const almagest={
+  sun:sex(0,59,8,17,13,21,31),
+  moon:sex(13,10,34,58,33,30,30), lunarAnomaly:sex(13,3,53,56,17,51,59),
+  mean:[sex(3,6,24,6,59,35,50),sex(0,36,59,25,53,11,28),
+    sex(0,31,26,36,53,51,33),sex(0,4,59,14,26,46,31),sex(0,2,0,33,31,28,51)]
+}
+const sunAngle=t=>deg*(341+t*almagest.sun)
 const islamicSun=t=>341*deg+ibn(t).sun
+export const mercuryPhase=t=>PI+2*(islamicSun(t)-(190+t/21900)*deg)
 const sign=(p,v)=>translated(p,resize(v,-1))
 
 // Intersection of the positive ray from q at angle a and the circle centred on c.
@@ -33,8 +44,9 @@ function ray(q,a,c,r){
 
 export function classicalPlanet(key,i,t){
   const l=key==='ibn'?islamicSun(t):sunAngle(t)
-  const p=i===2?deg*(169+t*.52405971135545):advance(t,period[i],start[i])
-  const a=apogee[i]*deg, u=i<2?l:p, v=i<2?p:l
+  const p=deg*(start[i]+t*almagest.mean[i])+(i<2?l-341*deg:0)
+  const drift=key==='ptolemy'?100:60
+  const a=(apogee[i]+t/(365*drift))*deg, u=i<2?l:p, v=i<2?p:l
   const e=eccentric[i], r=key==='ibn'&&i===0?22+46/60:epicycle[i], delta=u-a
   let centre,carrier,equant,crank,first,second
   if(key==='ptolemy'){
@@ -71,16 +83,17 @@ export function lunar(key,t){
     const rotate=p=>offset(O,dist(p),direction(p)+341*deg)
     return {centre:O,carrier:rotate(carrier),second:rotate(second),moon:rotate(moon)}
   }
-  const m=advance(t,27.32166,219),d=m-sunAngle(t),a=advance(t,27.55455,90)
   if(key==='ptolemy'){
+    const m=(219+t*almagest.moon)*deg,d=m-sunAngle(t),a=(90+t*almagest.lunarAnomaly)*deg
     const centre=offset(O,10+19/60,m-2*d),pole=resize(centre,-1)
     const carrier=ray(O,m,centre,49+41/60)
     const moon=offset(carrier,5.25,direction(carrier,pole)-a)
     return {centre,pole,carrier,moon}
   }
+  const m=advance(t,27.32166,219),d=m-(341+t*annualRate/365)*deg,a=advance(t,27.55455,90)
   const carrier=offset(O,60,m)
-  const second=offset(carrier,6+34/60+55/3600,m-a)
-  return {centre:O,carrier,second,moon:offset(second,1+25/60+19/3600,m-a+PI+2*d)}
+  const second=offset(carrier,sex(6,34,55,12),m-a)
+  return {centre:O,carrier,second,moon:offset(second,sex(1,25,19,12),m-a+PI+2*d)}
 }
 
 function moonSystem(s,key,t,earth,R){
@@ -107,7 +120,7 @@ function moonSystem(s,key,t,earth,R){
 function classical(s,key,t){
   s.group('Earth').body(O)
   moonSystem(s,key,t,O,belts.Moon)
-  const sol=s.group('Sun'), R=belts.Sun, a=65.5*deg, l=key==='ibn'?islamicSun(t):sunAngle(t)
+  const sol=s.group('Sun'), R=belts.Sun, a=(key==='ibn'?79.2+t/21900:65.5)*deg, l=key==='ibn'?islamicSun(t):sunAngle(t)
   if(key==='ibn'){
     const carrier=offset(O,R,l)
     const b=offset(carrier,R*(4+37/60)/60,a)
@@ -123,6 +136,7 @@ function classical(s,key,t){
     sol.joint(centre,'Centre')
     sol.body(offset(centre,R,l))
   }
+  sol.frame(O,R*1.23)
   planets.forEach((name,i)=>{
     const g=s.group(name), R=belts[name], scale=R/60
     const f=p=>resize(p,scale)
@@ -156,41 +170,144 @@ function classical(s,key,t){
   })
 }
 
+// Physical boundaries in terrestrial radii in the Planetary Hypotheses,
+// a separate construction from the angular tables of the Almagest.
+export const limits={Moon:[33,64],Mercury:[64,166],Venus:[166,1079],Sun:[1160,1260],
+  Mars:[1260,8820],Jupiter:[8820,14187],Saturn:[14187,19865]}
+function nested(s,t,inner){
+  // Use the Almagest ONLY for the angular bearing of a marker. The edge
+  // of a shell is a distance bound, not an instantaneous distance.
+  classical(s,'ptolemy',t)
+  const positions=Object.fromEntries(s.bodies.map(b=>[b.name,b.position]))
+  s.rings=[];s.paths=[];s.joints=[];s.bodies=[]
+  const outer=inner?1260:19865
+  s.extent=s.baseExtent=5.2;s.actual=true
+  s.group('Earth').body(O)
+  const edges=new Set()
+  for(const name of order){
+    const [lo,hi]=limits[name]
+    if(hi>outer)continue
+    for(const r of [lo,hi])if(!edges.has(r)){
+      edges.add(r)
+      s.rings.push({centre:O,owner:name,radius:r/outer*4.8,color:palette[name]+'aa',dashed:r===lo})
+    }
+    s.group(name).body(offset(O,hi/outer*4.8,direction(positions[name])))
+  }
+}
+
 const rev=[17937048,7022268,2296864,364180,146612]
 const year=365.25868
-const scales=[.368,.725,1/.656,1/.194,1/.106]
-const display=[.45,.86,1.83,2.74,3.57]
+const scales=[.375,.725,1/.65,1/.194,1/.106]
+const display=[.56,.96,1.94,2.97,4.06]
 
 // The two-step construction of Tantrasangraha, reduced to a plane.
 // The mean Sun carries the planetary circles. The small radius follows K.
+// Ratios from Tantrasangraha II, §§2.26–28 of the 2011 translation.
+// Its equations (2.170), (2.180) and the Mercury discussion resolve
+// three entries transcribed differently in the appendix tables.
 export function indian(t,i){
-  const a=deg*apogee[i], l=advance(t,year*4320000/rev[i],start[i])
-  const k=Math.abs(sin(l-a)), q=[1/6,1/(14+3438*k/240),(7+k)/39,(7+k)/82,39/360][i]
+  const a=deg*[220,80,127,172,240][i], l=advance(t,year*4320000/rev[i],start[i])
+  const sun=advance(t,year,161)
+  const manda=x=>{
+    const k=Math.abs(sin(x-a))
+    return [1/6,1/(14+3438*k/240),(7+k)/39,(7+k)/82,39/320][i]
+  }
+  const sighra=x=>{
+    const k=Math.abs(sin(x-sun))
+    return [31-2*k,59-2*k,53-2*k,16-k,9-k][i]/80
+  }
+  const q=manda(l)
   const K=(q*cos(l-a)+sqrt(1-(q*sin(l-a))**2))/(1-q*q)
   const mean=offset(O,1,l),corrected=offset(mean,q*K,a)
-  const diff=Math.abs(sin(direction(corrected)-advance(t,year,161)))
-  const ratio=[(31-2*diff)/80,(59-2*diff)/80,(7+diff)/39,(16-diff)/80,(9-diff)/80][i]
-  return {mean,corrected,K,q,ratio,period:year*4320000/rev[i]}
+  const ratio=sighra(direction(corrected))
+  const out={mean,corrected,K,q,ratio,period:year*4320000/rev[i]}
+  if(i>=2){
+    // The tabular algorithm for the outer planets, distinct from the
+    // two-step geometrical construction. The first two corrections are
+    // halved. The third is applied to the original mean longitude.
+    const m=x=>-Math.asin(manda(x)*sin(x-a))
+    const h=x=>atan2(sighra(x)*sin(sun-x),1+sighra(x)*cos(sun-x))
+    const p1=l+m(l)/2,p2=p1+h(p1)/2,p3=l+m(p2),p4=p3+h(p3)
+    out.steps=[l,p1,p2,p3,p4]
+  }
+  return out
+}
+
+function corrections(s,t){
+  const group=s.group('Mars')
+  const {steps}=indian(t,2)
+  const labels=['Mean Mars','Half manda','Half śīghra','Full manda','Mars']
+  const colors=['#d2dfec',gold,sky,gold,sky]
+  s.extent=s.baseExtent=4
+  s.group('Earth').body(O)
+  for(let i=0;i<5;i++){
+    const radius=1.1+i*.62
+    const position=offset(O,radius,steps[i]),color=colors[i]
+    s.rings.push({owner:'Mars',centre:O,radius,color:color+'4a'})
+    s.paths.push({owner:'Mars',points:[O,position],color,dashed:i!==4})
+    if(i===4)group.body(position)
+    else s.joints.push({owner:'Mars',position,color,name:labels[i]})
+    if(i>0){
+      const from=steps[i===3?0:i-1]
+      s.paths.push({owner:'Mars',color,points:sample(52,u=>offset(O,radius,from+(steps[i]-from)*u))})
+    }
+  }
+}
+
+// De revolutionibus III.20–22. Two eccentric vectors may equivalently
+// be added at the edge of the annual circle as epicycles. Copernicus's
+// figures for the simple anomaly and mean apogee refer to his own time.
+// Rates in degrees per Egyptian year, Aarhus tables 5.13–19. The
+// relative angular rate is added for Venus and subtracted for the outer
+// planets. Mercury uses Copernicus's rounded 88-day sidereal period.
+const annualRate=sex(359,44,49,7,4)
+const parallax=[0,sex(225,1,45,3,40),-sex(168,28,30,36,4),-sex(329,25,8,15,6),-sex(347,32,3,9,40)]
+const copApsis=[190,sex(48,20),sex(119,40),159,sex(240,21)]
+const copDrift=[0,0,0,sex(0,0,12),sex(0,0,36)]
+export function annual(t,R=1){
+  const L=(341+t*annualRate/365)*deg
+  const a=PI+(sex(71,32)+t*sex(0,0,24,20,14)/365)*deg
+  const phi=advance(t,3434*365,sex(165,39))
+  const first=offset(O,R*.0369,a)
+  const centre=offset(first,R*.0048,a-phi)
+  const point=offset(O,R,L+PI)
+  return {L,first,centre,point,pivot:translated(point,first),earth:translated(point,centre)}
+}
+
+// Both paths lie in a plane in the 1588 diagram. Intersect the Sun's
+// circle (centred on Earth) with Mars's circle (centred on the Sun).
+export function crossingPoints(sun,r){
+  const R=dist(sun),x=R-r*r/(2*R),y=Math.sqrt(R*R-x*x)
+  if(!Number.isFinite(y))return []
+  return [y,-y].map(v=>[(sun[0]*x-sun[1]*v)/R,(sun[1]*x+sun[0]*v)/R])
 }
 
 function relative(s,key,t,exact){
   const cop=key==='copernicus',cap=key==='capella',nila=key==='nilakantha'
-  const P=nila?year:365.25,L=advance(t,P,cop?341:161)
-  const R=exact?1:cap?1.48:1.1
-  const meanSun=cop?O:offset(O,R,L)
-  const earth=cop?offset(O,R,L+PI):O
+  const R=exact?1:cap?1.48:1.28
+  const orbit=cop?annual(t,R):null
+  const L=cop?orbit.L:advance(t,nila?year:365.25,161)
+  const meanSun=cop?orbit.centre:offset(O,R,L)
+  const earth=cop?orbit.earth:O
   const earthGroup=s.group('Earth'),sol=s.group('Sun')
   earthGroup.body(earth)
   const central=cop?earthGroup:sol
-  central.ring(O,R,cop?'Earth’s orbit':'Solar circle')
+  if(cop&&earthGroup.selected){
+    central.ring(O,R,'Annual circle')
+    central.arm(O,orbit.point)
+    central.arm(orbit.point,orbit.pivot,'First epicycle')
+    central.arm(orbit.pivot,earth,'Second epicycle')
+    central.joint(meanSun,'Annual centre',gold)
+    central.line([O,meanSun,earth],true,sky)
+  }else central.ring(cop?meanSun:O,R,cop?'Earth’s orbit':'Solar circle')
   if(nila){
-    const k=3/80, d=L-65.5*deg
+    const k=3/80, d=L-78*deg
     const K=(k*cos(d)+sqrt(1-(k*sin(d))**2))/(1-k*k)
-    const sun=offset(meanSun,k*K*R,65.5*deg)
+    const sun=offset(meanSun,k*K*R,78*deg)
     sol.arm(meanSun,sun,'Solar correction')
     sol.joint(meanSun,'Mean Sun',gold)
     sol.body(sun)
-  }else sol.body(meanSun)
+  }else sol.body(cop?O:meanSun)
   central.frame(O,1.33*R)
   if(cop)moonSystem(s,key,t,earth,.18)
   else{
@@ -211,9 +328,9 @@ function relative(s,key,t,exact){
   planets.forEach((name,i)=>{
     const g=s.group(name)
     let centre=cap&&i>=2?O:meanSun
-    const a=apogee[i]*deg
-    const l=advance(t,cop?[88,225,365.25*1.88,365.25*11.86,365.25*29.46][i]:period[i],start[i])
-    const actual=cop?[(22+35/60)/60,.723,10000/6580,10000/1916,10000/1090][i]:nila?scales[i]:[.3871,.7233,1.5237,5.2029,9.5367][i]
+    const a=(cop?copApsis[i]+t*copDrift[i]/365:apogee[i])*deg
+    const l=cop&&i>0?(start[i]+t*(annualRate+parallax[i])/365)*deg:advance(t,cop?88:period[i],start[i])
+    const actual=cop?[(22+35/60)/60,.7193,10000/6580,10000/1916,10000/1090][i]:nila?scales[i]:[.3871,.7233,1.5237,5.2029,9.5367][i]
     const radius=exact?actual:(cap?[.46,.91,2.67,3.45,4.20]:display)[i]
     let position
     if(nila){
@@ -230,23 +347,37 @@ function relative(s,key,t,exact){
       }
     }else if(cop&&i===0){
       const ratio=radius/(22+35/60)
-      const fixed=offset(O,(4+25/60)*ratio,a)
+      const fixed=offset(meanSun,(4+25/60)*ratio,a)
       centre=offset(fixed,(1+16/60)*ratio,2*L-a)
       g.arm(fixed,centre,'Moving centre')
       const base=offset(centre,radius,l)
       const pair=libration(base,l,L-a,.57*ratio)
       g.ring(centre,radius,'Mercury’s circle')
+      g.arm(centre,base)
       g.arm(base,pair.pivot,'First rolling circle')
       g.arm(pair.pivot,pair.end,'Second rolling circle')
       position=pair.end
+    }else if(cop&&i===1){
+      // V.22. Venus uses an eccentric with a centre turning twice a
+      // year. The two offsets have their minimum sum at the apsides.
+      const unit=radius/7193
+      const fixed=offset(meanSun,246*unit,a)
+      centre=offset(fixed,104*unit,2*L-a+PI)
+      g.joint(fixed,'Offset centre')
+      g.line([meanSun,fixed],true,sky)
+      g.arm(fixed,centre,'Moving centre')
+      g.ring(centre,radius,'Venus’s circle')
+      position=offset(centre,radius,l)
+      g.arm(centre,position)
     }else if(cop){
-      const mainOffset=[0,1+41/60,1460,687,854][i]
-      const epicyclet=[0,26/60,500,229,285][i]
-      const unit=i===1?radius/(43+1/6):radius/10000
-      centre=offset(O,unit*mainOffset,a)
+      const mainOffset=[0,0,1460,687,854][i]
+      const epicyclet=[0,0,500,229,285][i]
+      const unit=radius/10000
+      centre=offset(meanSun,unit*mainOffset,a)
       const carrier=offset(centre,radius,l)
       position=offset(carrier,unit*epicyclet,2*l-a+PI)
       g.ring(centre,radius,'Deferent')
+      g.arm(centre,carrier)
       g.joint(centre,'Offset centre')
       g.arm(carrier,position,'Small epicycle')
     }else{
@@ -257,6 +388,19 @@ function relative(s,key,t,exact){
     g.body(position)
     g.frame(centre,radius*1.43)
   })
+  if(key==='tycho'&&(!s.detail||['Mars','Sun'].includes(s.detail))){
+    const r=exact?1.5237:display[2]
+    if(s.detail==='Mars')s.rings.push({owner:'Sun',centre:O,radius:R,color:palette.Sun+'d0',name:'Sun’s path'})
+    if(s.detail==='Sun'){
+      s.rings.push({owner:'Mars',centre:meanSun,radius:r,color:palette.Mars+'d0',name:'Mars’s path'})
+    }
+    if(s.detail){
+      s.centre=resize(meanSun,.7)
+      s.extent=s.baseExtent=1.13*Math.max(R*1.7,.3*R+r)
+    }
+    for(const [i,position] of crossingPoints(meanSun,r).entries())
+      s.joints.push({position,color:'#ffd993',name:'Crossing '+(i?'B':'A'),crossing:true})
+  }
 }
 
 function ellipses(s,t){
@@ -274,7 +418,7 @@ function ellipses(s,t){
     }
     const g=s.group(name)
     g.line(sample(192,u=>point(P*u)))
-    if(g.selected||(!s.detail&&name==='Mars')){
+    if(s.areas&&(g.selected||(!s.detail&&name==='Mars'))){
       const span=name==='Mars'?60:P/10
       for(const [d,c] of [[t,gold],[t-P/2,sky]]){
         const arc=sample(48,u=>point(d-span*(1-u)))
@@ -292,18 +436,17 @@ function ellipses(s,t){
   })
 }
 
-function solids(s,mode){
+function solids(s){
   s.solids=[];s.shells=[]
-  const first=mode?mode-1:0,last=mode||5
   let r=1
   s.group('Sun').body(O,4)
-  for(let i=first;i<=last;i++){
+  for(let i=0;i<6;i++){
     const name=shells[i],color=palette[name]
     s.shells.push({centre:O,radius:r,color,name:''})
     const g=s.group(name)
     g.ring(O,r,'',true)
-    g.body(offset(O,r,[.73,3.12,1.69,3.92,5.67,.38][i]),mode?8:i<2?6:3)
-    if(i===last)break
+    g.body(offset(O,r,[.73,3.12,1.69,3.92,5.67,.38][i]),i<2?6:3)
+    if(i===5)break
     const {vertices,faces,ratio}=layers[i]
     s.solids.push({vertices:vertices.map(v=>resize(v,r)),faces,color:[gold,sky,palette.Mars,mint,'#c8acff'][i]})
     r*=ratio
@@ -315,35 +458,39 @@ export function sceneFor(state,model){
   const choice=model.options[mode]
   const detail=key!=='kepler'&&palette[choice]?choice:''
   const actual=choice==='Orbit ratios'
-  const extent=key==='kepler'?1.07:actual?11.1:({ptolemy:5.6,ibn:5.6,capella:4.55,copernicus:4.23,ellipse:4.12})[key]||5.08
-  const s={bodies:[],rings:[],joints:[],paths:[],centre:O,extent,baseExtent:extent,detail,actual}
+  const extent=key==='kepler'?1.07:actual?11.1:({eudoxus:mode===1?6.6:5.88,ptolemy:8.65,ibn:8.65,capella:4.55,copernicus:4.84,ellipse:4.12})[key]||5.88
+  const s={bodies:[],rings:[],joints:[],paths:[],centre:O,extent,baseExtent:extent,detail,actual,areas:!!state.areas}
   s.group=name=>{
     const color=palette[name],selected=name===detail,show=!detail||selected
     return {
       selected,
       frame(centre,radius){if(selected){s.centre=centre;s.extent=radius;s.baseExtent=Math.min(extent,radius*1.4)}},
-      body(position,size){if(show||name==='Earth'||name==='Sun'||(name==='Moon'&&detail==='Earth'))s.bodies.push({name,position,color,size})},
+      body(position,size){if(show||(key==='tycho'&&detail==='Sun'&&name==='Mars')||name==='Earth'||name==='Sun'||(name==='Moon'&&detail==='Earth'))s.bodies.push({name,position,color,size})},
       ring(centre,radius,title,dashed=false){
-        if(show)s.rings.push({centre,radius,color:color+'ad',name:selected?title:'',dashed})
+        if(show)s.rings.push({owner:name,centre,radius,color:color+'ad',name:selected?title:'',dashed})
       },
       line(points,dashed=false,c=color,fill){
-        if(show)s.paths.push({points,color:c,dashed,fill})
+        if(show)s.paths.push({owner:name,points,color:c,dashed,fill})
       },
       joint(position,title,c=color){
-        if(selected)s.joints.push({position,color:c,name:title})
+        if(selected)s.joints.push({owner:name,position,color:c,name:title})
       },
       arm(from,to,title){
         if(!show)return
-        if(title)s.rings.push({centre:from,radius:dist(from,to),color:selected?gold:color,name:selected?title:'',dashed:false})
+        const epicycle=!!title&&title!=='Moving centre'
+        if(title)s.rings.push({owner:name,epicycle,movingCentre:title==='Moving centre',centre:from,radius:dist(from,to),color:selected?gold:color,name:selected?title:'',dashed:false})
         if(title||selected){
-          s.paths.push({points:[from,to],color:title?gold:color+'a0',dashed:!title})
-          if(title)s.joints.push({position:from,color,name:''})
+          s.paths.push({owner:name,epicycle,movingCentre:title==='Moving centre',points:[from,to],color:title?gold:color+'a0',dashed:!title})
+          if(title)s.joints.push({owner:name,epicycle,position:from,color,name:''})
         }
       }
     }
   }
-  if(key==='ptolemy'||key==='ibn')classical(s,key,t)
-  else if(key==='kepler')solids(s,mode)
+  if(key==='eudoxus')eudoxus(s,t,choice==='Daily rotation')
+  else if(key==='ptolemy'&&mode>=8)nested(s,t,mode===9)
+  else if(key==='ptolemy'||key==='ibn')classical(s,key,t)
+  else if(key==='nilakantha'&&choice==='Mars in four steps')corrections(s,t)
+  else if(key==='kepler')solids(s)
   else if(key==='ellipse')ellipses(s,t)
   else relative(s,key,t,actual)
   if(state.focus){

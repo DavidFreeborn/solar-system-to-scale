@@ -1,6 +1,6 @@
 {
   "name":"solar-system-to-scale",
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private":true,
   "type":"module",
   "scripts":{"build":"node build.mjs","test":"node --test test/*.test.mjs","browser":"node test/browser.mjs"},

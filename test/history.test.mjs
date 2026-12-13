@@ -1,14 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  antikythera, deg, ellipse, epicyclet, ibn, layers, mercury, planetaryDial, ptolemy, system, tau, tusi
+  antikythera, deg, ellipse, ibn, layers, planetaryDial, tau, tusi
 } from '../src/history/geometry.js'
 import { models } from '../src/history/models.js'
+import { classicalPlanet, lunar, indian, sceneFor, annual, limits, planets, mercuryPhase } from '../src/history/systems.js'
+import { eudoxusPlanet, hippopede } from '../src/history/eudoxus.js'
 import { draw } from '../src/history/draw.js'
 
 const close=(a,b,eps=1e-9)=>assert.ok(Math.abs(a-b)<eps, a+' differs from '+b)
 const distance=(a,b=[0,0])=>Math.hypot(a[0]-b[0],a[1]-b[1])
 const azimuth=(a,b=[0,0])=>Math.atan2(a[1]-b[1],a[0]-b[0])
+const view=(key,t=0,label='Whole system',areas=false)=>{
+  const m=models.find(m=>m.key===key)
+  const mode=m.options.indexOf(label)
+  assert.ok(mode>=0)
+  return sceneFor({key,mode,value:t,areas},m)
+}
+const body=(s,name)=>s.bodies.find(b=>b.name===name).position
 const equalDirection=(a,b)=>close(Math.cos(a-b),1)
 
 test('The Antikythera pair models 235 synodic months in 19 years and 239 anomalies per 223 months',()=>{
@@ -39,17 +48,18 @@ test('The proposed planetary dial repeats each angular reading at its reconstruc
 
 test('The Martian epicycle turns uniformly as seen from the equant, and Mars reverses as seen from Earth',()=>{
   for(let d=-780;d<=780;d+=10){
-    const {centre,equant,carrier,mars,longitude,anomaly}=ptolemy(d)
+    const {centre,equant,carrier,body:mars,u:longitude,v:solar}=classicalPlanet('ptolemy',2,d)
     close(distance(centre),6)
     close(distance(equant),12)
     close(distance(centre,carrier),60)
     close(distance(mars,carrier),39.5)
     equalDirection(azimuth(carrier,equant),longitude)
-    equalDirection(azimuth(mars,carrier),longitude+anomaly)
+    equalDirection(azimuth(mars,carrier),solar)
   }
-  const lon=t=>azimuth(ptolemy(t).mars)
-  assert.ok(lon(-70)<lon(-40) && lon(-40)>lon(40) && lon(40)<lon(70))
-  close((ptolemy(1).longitude-ptolemy(0).longitude)/deg,31/60+26/60**2+36/60**3+53/60**4+51/60**5+33/60**6)
+  const pos=t=>classicalPlanet('ptolemy',2,t)
+  const speed=t=>Math.sin(azimuth(pos(t+1).body)-azimuth(pos(t).body))
+  assert.ok(speed(-100)>0 && speed(0)<0 && speed(100)>0)
+  close((pos(1).u-pos(0).u)/deg,31/60+26/60**2+36/60**3+53/60**4+51/60**5+33/60**6)
 })
 
 test('Al-Ṭūsī’s two rotations generate exact rectilinear motion',()=>{
@@ -73,41 +83,84 @@ test('Ibn al-Shāṭir’s two lunar radii subtract at syzygy and add at quadrat
   }
 })
 
-test('The systems differ in which bodies follow the Sun and which follow Earth',()=>{
-  for (const key of ['capella','tycho','copernicus','nilakantha']){
-    const {earth,sun,moon,list}=system(key,413)
-    close(distance(key==='copernicus'?sun:earth),0)
-    assert.ok(distance(moon,earth)<distance(sun,earth))
-    for(const [i,p] of list.entries()){
-      close(distance(p.centre,key==='capella' && i>1?earth:sun),0)
-      close(distance(p.position,p.centre),p.radius)
+test('The centres of planetary motion differ in Capella and Brahe',()=>{
+  for(const key of ['capella','tycho'])for(const t of [-5,0,413,1000]){
+    const s=view(key,t)
+    for(const [i,name] of planets.entries()){
+      const r=s.rings.find(r=>r.owner===name)
+      close(distance(r.centre,body(s,key==='capella'&&i>=2?'Earth':'Sun')),0)
+      close(distance(body(s,name),r.centre),r.radius)
     }
-    if(key==='nilakantha'){
-      close(list[0].period,87.96974,.00001)
-      close(list[2].period,686.98778,.00002)
-      close(list[1].radius,.725)
-      close(list[4].radius,1/.106)
-    }
-    if(key==='copernicus')assert.deepEqual(list.map(p=>p.period),[80,365.25*9/12,730.5,4383,10957.5])
   }
 })
 
-test('Nīlakaṇṭha’s correction applies to the direction of Mercury',()=>{
-  for(let d=0;d<90;d++){
-    const {mean,radius,planet}=mercury(d)
+test('Both marked intersections lie on both circles at every scale, even when following Mars or the Sun',()=>{
+  for(const mode of ['Whole system','Orbit ratios','Sun','Mars'])for(const t of [-365,0,7,345.6,730]){
+    const s=view('tycho',t,mode)
+    const points=s.joints.filter(p=>p.crossing)
+    assert.equal(points.length,2)
+    assert.ok(distance(...points.map(p=>p.position))>1)
+    for(const {position} of points)for(const name of ['Sun','Mars']){
+      const r=s.rings.find(r=>r.owner===name)
+      close(distance(position,r.centre),r.radius)
+    }
+  }
+})
+
+test('Nīlakaṇṭha’s geometry and four-step algorithm follow the ratios in §§2.26–28',()=>{
+  close(indian(0,0).period,87.96974,.00001)
+  close(indian(0,2).period,686.98778,.00002)
+  for(let d=0;d<1000;d+=5){
+    const {mean,corrected,K,q}=indian(d,0)
     close(distance(mean),1)
-    close(radius,distance(planet)/6)
-    close(distance(planet,mean),radius)
-    close(Math.sin(azimuth(planet)-azimuth(mean)),-Math.sin(azimuth(mean))/6)
+    close(q,1/6)
+    close(distance(corrected,mean),K/6)
+    close(Math.sin(azimuth(corrected)-azimuth(mean)),-Math.sin(azimuth(mean)-220*deg)/6)
+    close(indian(d,4).q,39/320)
+    for(const [i,low,high] of [[0,29,31],[1,57,59],[2,51,53],[3,15,16],[4,8,9]]){
+      const {ratio,steps,q,mean}=indian(d,i)
+      assert.ok(low<=ratio*80&&ratio*80<=high)
+      if(i<2)continue
+      const [p0,p1,p2,p3,p4]=steps
+      equalDirection(p0,azimuth(mean))
+      close(Math.sin(2*(p1-p0)),-q*Math.sin(p0-[0,0,127,172,240][i]*deg))
+      assert.ok([p2,p3,p4].every(Number.isFinite))
+      if(i===2)equalDirection(azimuth(body(view('nilakantha',d,'Mars in four steps'),'Mars')),p4)
+    }
   }
 })
 
-test('Copernicus’s small epicycle has one third of the displacement and turns twice in the fixed frame',()=>{
-  for(let d=0;d<731;d+=5){
-    const {centre,carrier,planet}=epicyclet(d)
-    close(distance(carrier,centre),1)
-    close(distance(centre)/3,distance(planet,carrier))
-    equalDirection(azimuth(planet,carrier),2*azimuth(carrier,centre)+Math.PI)
+test('Copernicus gives Earth identical positions with two epicycles or a moving centre',()=>{
+  for(let d=0;d<731;d+=19){
+    const {earth,centre,point,pivot}=annual(d,1.28)
+    const whole=view('copernicus',d)
+    const detail=view('copernicus',d,'Earth')
+    close(distance(earth,body(whole,'Earth')),0)
+    close(distance(earth,body(detail,'Earth')),0)
+    close(distance(earth,centre),1.28)
+    close(distance(pivot,point),.0369*1.28)
+    close(distance(earth,pivot),.0048*1.28)
+    assert.equal(detail.rings.filter(r=>r.epicycle).length,2)
+  }
+  close(distance(annual(0).centre),.0323,.0001)
+})
+
+test('Copernicus’s Venus uses his revised 246, 104 and 7193. Outer epicycles turn twice in the fixed frame',()=>{
+  for(let d=0;d<731;d+=19){
+    const scene=view('copernicus',d,'Orbit ratios')
+    const {centre,L}=annual(d)
+    const venus=scene.rings.filter(r=>r.owner==='Venus')
+    const moving=venus.find(r=>r.movingCentre),main=venus.find(r=>!r.movingCentre)
+    close(distance(moving.centre,centre),.0246)
+    close(moving.radius,.0104)
+    close(main.radius,.7193)
+    equalDirection(azimuth(main.centre,moving.centre),2*L-(48+20/60)*deg+Math.PI)
+    for(const [i,name] of planets.slice(2).entries()){
+      const [main,small]=scene.rings.filter(r=>r.owner===name)
+      close(distance(centre,main.centre)/main.radius,[.146,.0687,.0854][i])
+      close(small.radius/main.radius,[.050,.0229,.0285][i])
+      equalDirection(azimuth(body(scene,name),small.centre),2*azimuth(small.centre,main.centre)-azimuth(main.centre,centre)+Math.PI)
+    }
   }
 })
 
@@ -155,6 +208,7 @@ test('Every historical diagram is sourced and draws finite coordinates in all it
   })
   assert.equal(new Set(models.map(m=>m.key)).size,10)
   for(const m of models){
+    assert.ok(m.centre&&m.scale&&m.wiki)
     assert.ok(m.refs.length && m.refs.every(([,url])=>new URL(url).protocol==='https:'))
     for(const mode of m.options.keys())for(const value of [m.start,0,m.span,-123.45]){
       draw(context,320,230,{key:m.key,mode,value,zoom:1,dx:0,dy:0,tilt:.34,labels:true})
@@ -162,14 +216,14 @@ test('Every historical diagram is sourced and draws finite coordinates in all it
   }
 })
 
-import { classicalPlanet, lunar, indian, sceneFor } from '../src/history/systems.js'
 
-test('All seven planetary systems show the Sun, Earth, Moon and five visible planets simultaneously',()=>{
-  for(const key of ['ptolemy','ibn','tycho','capella','copernicus','nilakantha','ellipse']){
+test('All eight planetary systems show the Sun, Earth, Moon and five visible planets simultaneously',()=>{
+  for(const key of ['eudoxus','ptolemy','ibn','tycho','capella','copernicus','nilakantha','ellipse']){
     const model=models.find(m=>m.key===key)
     const combined=sceneFor({key,value:model.start,mode:0},model)
     assert.deepEqual(combined.bodies.map(b=>b.name).sort(),['Earth','Jupiter','Mars','Mercury','Moon','Saturn','Sun','Venus'])
     for(const mode of model.options.keys())for(const t of [-850,0,23.4,1405]){
+      if(model.flatModes?.includes(mode))continue
       const scene=sceneFor({key,mode,value:t},model)
       assert.ok(scene.bodies.length>=2)
       assert.ok(scene.extent>0)
@@ -215,4 +269,54 @@ test('All five Indian correction radii track the changing planetary distance',()
     close(distance(corrected),K)
     close(distance(corrected,mean),K*q)
   }
+})
+test('The two inner spheres of Eudoxus generate a spherical figure eight on fixed-radius shells',()=>{
+  for(let i=0;i<5;i++)for(let d=-500;d<1000;d+=9){
+    const {position,third,fourth,tilt,at}=eudoxusPlanet(i,d)
+    const dot=(a,b)=>a.reduce((s,x,j)=>s+x*b[j],0)
+    close(dot(position,position),1)
+    close(dot(fourth,position),0)
+    close(dot(fourth,third),Math.cos(tilt))
+    close(dot(at(0),at(Math.PI)),1)
+    close(hippopede(Math.PI/2,tilt)[1],-Math.sin(tilt))
+    close(hippopede(3*Math.PI/2,tilt)[1],Math.sin(tilt))
+  }
+  for(let d=0;d<2;d+=.125){
+    const stars=view('eudoxus',d,'Daily rotation')
+    const still=view('eudoxus',d)
+    assert.ok(stars.noSky)
+    for(const b of stars.bodies)close(Math.hypot(...b.position),Math.hypot(...body(still,b.name)))
+    if(Number.isInteger(d))for(const b of stars.bodies)close(distance(b.position,body(still,b.name)),0)
+  }
+})
+
+test('Almagest longitude circles and physical bounds are distinct representations',()=>{
+  const scene=view('ptolemy')
+  assert.equal(scene.rings.filter(r=>r.epicycle).length,6)
+  assert.deepEqual(scene.rings.filter(r=>r.epicycle).map(r=>r.owner),['Moon',...planets])
+  assert.equal(scene.rings.filter(r=>r.owner==='Sun').length,1)
+  for(const [mode,max] of [['Inner shells',1260],['Planetary shells',19865]]){
+    const s=view('ptolemy',0,mode)
+    for(const [name,pair] of Object.entries(limits)){
+      if(pair[1]>max)continue
+      close(distance(body(s,name))*max/4.8,pair[1])
+      for(const r of pair)assert.ok(s.rings.some(k=>Math.abs(k.radius*max/4.8-r)<1e-6))
+    }
+  }
+})
+
+test('The Ṭūsī detail follows the displacement computed for Mercury at the same instant',()=>{
+  assert.equal(models.some(m=>m.key==='tusi'),false)
+  for(let d=0;d<1000;d+=9){
+    const {base,body,v}=classicalPlanet('ibn',0,d)
+    close(((body[0]-base[0])*Math.cos(v)+(body[1]-base[1])*Math.sin(v))/1.1,tusi(mercuryPhase(d)).point[0])
+  }
+})
+
+test('Swept sectors are optional and Kepler’s five solids always appear together',()=>{
+  assert.equal(view('ellipse').paths.filter(p=>p.fill).length,0)
+  const fill=view('ellipse',0,'Whole system',true).paths.filter(p=>p.fill)
+  assert.equal(fill.length,2)
+  assert.ok(fill.every(p=>p.owner==='Mars'))
+  assert.equal(view('kepler',0,'All five solids').solids.length,5)
 })

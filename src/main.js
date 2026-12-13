@@ -1,6 +1,8 @@
 import * as T from 'three'
+import {article} from './articles.js'
+import {rates} from './rates.js'
 import {all,byId,major,sun,family,locate,lightTime,frame,km,timeSpan,first,last,toDate,toJD,clamp,vector,north} from './space.js'
-import {Camera,views,short,labels,paths,groupOf} from './views.js'
+import {Camera,views,short,labels,paths,groupOf,detailedSides} from './views.js'
 import {openHistory,closeHistory} from './history/index.js'
 import {population} from './minor/index.js'
 import {available} from './missions.js'
@@ -23,7 +25,7 @@ let dirty=true
 function invalidate(){dirty=true;historyHost?.redraw?.()}
 let historyHost
 const inset=moonMap(go,invalidate)
-const universe=models(scene,invalidate),background=sky(scene,invalidate),orbits=paths(scene),markers=labels(el('labels'),go,inset.open)
+const universe=models(scene,invalidate,renderer),background=sky(scene,invalidate),orbits=paths(scene),markers=labels(el('labels'),go,inset.open)
 historyHost={renderer,scene,universe,background,resize}
 const params=new URLSearchParams(location.search)
 const layer=layers(invalidate,visitLayer),belt=population(scene,invalidate)
@@ -32,12 +34,6 @@ const held=new Set()
 let jd=clamp(toJD(Date.now()),first,last)
 let run=!cam.motion.matches, speed=60, sign=1, auto=true
 let prev=performance.now(),lastPaint=0,boxes=[]
-const rates=[
-  [.1,'1/10 real time'],[1,'Real time'],[10,'10 sec / sec'],[60,'1 min / sec'],[600,'10 min / sec'],
-  [1800,'30 min / sec'],[3600,'1 hour / sec'],[7200,'2 hours / sec'],[10800,'3 hours / sec'],
-  [18000,'5 hours / sec'],[36000,'10 hours / sec'],[86400,'1 day / sec'],[864000,'10 days / sec'],
-  [2592000,'30 days / sec'],[8640000,'100 days / sec'],[31557600,'1 year / sec'],[315576000,'10 years / sec']
-]
 const dateFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'})
 const kind={planet:'Planet',star:'Star',moon:'Moon',dwarf:'Dwarf planet',asteroid:'Asteroid',comet:'Comet',craft:'Spacecraft',kuiper:'Kuiper belt object'}
 const quick=['sun',...major,'pluto','charon']
@@ -218,7 +214,7 @@ function moment(row,record=true){
       cam.az=Math.atan2(l.y,l.x);cam.el=.20
       layer.setNatural(true)
     }else{
-      layer.show(0,'comet');layer.show(1,'comet')
+      layer.show(0,'comet',true);layer.show(1,'comet',true)
     }
   }
   if(record)history.pushState(null,'','#event/'+key)
@@ -275,6 +271,16 @@ window.addEventListener('historyclose',()=>{
   if(!routing)history.replaceState(null,'',modernHash||'#earth')
   invalidate()
 })
+el('restore').onclick=el('defaults').onclick=()=>{
+  byId.titan.surfaceView=false
+  caption()
+  layer.reset(cam.free?'system':cam.id)
+  if(!cam.free&&views[cam.id].target){
+    const kind=groupOf(views[cam.id].target)
+    layer.show(0,kind);layer.show(1,kind)
+  }
+  invalidate()
+}
 el('reset').onclick=()=>{
   auto=true;sign=1;run=!cam.motion.matches
   layer.reset()
@@ -341,13 +347,20 @@ function caption(){
   }else if(b===sun){
     add('inner');add('system','All planets')
   }else add(b.id+'-orbit','Show orbit')
-  if(partial.has(b.id)&&!v.extent&&!cam.free&&!cam.observer){
+  if(b.id==='titan'&&!v.extent&&!cam.free&&!cam.observer){
+    action(b.surfaceView?'Show haze':'Surface map',()=>{
+      b.surfaceView=!b.surfaceView
+      layer.setNatural(false)
+      caption();invalidate()
+    })
+  }
+  if((partial.has(b.id)||detailedSides[b.id])&&!v.extent&&!cam.free&&!cam.observer){
     const mapped=document.createElement('button')
-    mapped.textContent='Mapped side'
-    mapped.title='Face the mapped hemisphere with inspection lighting'
+    mapped.textContent=partial.has(b.id)?'Mapped side':'Detailed side'
+    mapped.title='See the best observed face with inspection lighting'
     mapped.onclick=()=>{
       layer.setNatural(false);cam.go(b.id,jd,true)
-      const d=(b.id==='triton'?vector(1,.62,-.05):b.id==='pluto'?vector(-1,.36,.1):b.id==='charon'?vector(1,.34,.08):vector(.25,-1,0)).normalize().applyQuaternion(frame(b,jd))
+      const d=vector(...(detailedSides[b.id]||[.25,1,0])).normalize().applyQuaternion(frame(b,jd))
       cam.az=Math.atan2(d.y,d.x);cam.el=Math.asin(d.z)
       if(!el('fill').checked)el('fill').dataset.temporary='1'
       el('fill').checked=true
@@ -365,6 +378,7 @@ function go(id,instant=false,record=true,keepEvent=false){
     event=null
   }
   if(!Object.hasOwn(views,id))id='earth'
+  if(id!=='titan')byId.titan.surfaceView=false
   if(cam.id!==id&&el('fill').dataset.temporary){el('fill').checked=false;delete el('fill').dataset.temporary}
   const active=views[id].target||views[id].body
   if(id==='satellites'&&earthSatellites.some(b=>b.missing)){
@@ -380,7 +394,7 @@ function go(id,instant=false,record=true,keepEvent=false){
   if(views[id].target){
     layer.show(1,groupOf(active));layer.show(0,groupOf(active))
   }
-  if(id==='belt'){layer.show(0,'asteroid');el('belts').checked=true;el('trojans').checked=true}
+  if(id==='belt')layer.show(0,'asteroid')
   if(id==='comets'){layer.show(0,'comet');layer.show(1,'comet')}
   if(id.endsWith('-moons')||id==='pluto-charon'){layer.show(0,'moon');layer.show(1,'moon')}
   if(id==='probes'){layer.show(0,'probe');layer.show(1,'probe')}
@@ -442,16 +456,38 @@ el('details').onclick=()=>{
   if(b.mission)line('Track',dateFmt.format(toDate(b.start))+' – '+dateFmt.format(toDate(b.end)))
   else if(b.kind==='craft')line('Orbit epoch',dateFmt.format(toDate(b.epochJD)))
   line('At',dateFmt.format(toDate(jd))+' · '+toDate(jd).toISOString().slice(11,19)+' UTC')
+  el('wiki').href=article(b)
+  el('wiki').setAttribute('aria-label',b.name+' on Wikipedia (opens in a new tab)')
   el('note').textContent=note(b)
   for(const c of family(b.id))button(more,short(c),c.id)
   open('facts')
 }
 function note(b){
+  const info={
+    bennu:'OSIRIS-REx measured the asteroid with a laser altimeter. The shape has 196,608 triangular faces. A separate mosaic shows variations in brightness across the surface.',
+    ceres:'Dawn measured the heights used for this globe. Its camera mosaic retains some shadows and has limited coverage near the poles.',
+    vesta:'Dawn supplied the shape and image mosaic. Some shadows come from the original observations. Polar coverage is limited.',
+    mercury:'MESSENGER supplied the colour mosaic and the elevation grid. The model preserves the measured heights. The colours combine several filters and are approximate.',
+    io:'This colour mosaic combines Voyager and Galileo images. Volcanic deposits change over time. The mosaic records several different dates.',
+    europa:'Voyager and Galileo recorded the fractures in this monochrome map. Detail varies with spacecraft coverage and some polar terrain is unmapped.',
+    ganymede:'This colour mosaic combines images from Voyager and Galileo. Some lighting is recorded in the images themselves, and there are gaps near the poles.',
+    callisto:'The bright patches in this monochrome Voyager and Galileo mosaic include impact craters. Some polar terrain is unmapped.',
+    phobos:'The shape comes from a spacecraft reconstruction. A separate map records variations in surface brightness. Their alignment is approximate.',
+    deimos:'This irregular shape comes from spacecraft images. A separate map records variations in surface brightness. Their alignment is approximate.',
+    phoebe:'Cassini photographed this moon during a single close flyby. Some areas of the map are missing, and the original lighting remains visible.',
+    titan:'A visible-light cloud map shows the orange haze that hides Titan’s surface. Choose Surface map to look through the haze. The colours and scattering are approximate.',
+    haumea:'The principal widths are about 2,322, 1,704 and 1,026 km. Brightness measurements suggest a darker, redder region, but its outline is unknown. The ring is about 70 km wide.',
+    eris:'The model uses an estimated colour from brightness measurements in several filters. No spacecraft has mapped this surface.',
+    makemake:'The diameter and pale reddish colour are estimates. No spacecraft has mapped the surface.'
+  }
+  if(info[b.id])return info[b.id]
   if(b.description)return b.description
   if(b.mission)return 'JPL Horizons supplies the spacecraft’s path for the dates shown. It includes predictions where available. The deployed span, equipment and pointing are approximate.'+(b.id==='pioneer11'?' Pioneer 11 uses the similar Pioneer 10 model.':'')
   if(b.kind==='craft')return 'The model covers three days on either side of the orbit epoch in December 2026. It cannot predict individual passes overhead. The attitude and equipment configuration are examples.'
+  if(['ariel','oberon','umbriel','titania','miranda'].includes(b.id))return 'Voyager 2 photographed mainly one hemisphere. The plain hemisphere has little or no mapped detail. Mapped side adds inspection lighting and boosts the contrast of the observed terrain.'
   if(partial.has(b.id))return 'The spacecraft mosaic covers only part of this body. Plain grey areas mark gaps in the map. The brightness and edges of the mosaic depend on the original lighting.'
-  if(scanned.has(b.id)||['vesta','bennu'].includes(b.id))return 'The shape comes from spacecraft observations. '+(b.metric?'The model is scaled along its long axis.':'The mean diameter is the diameter of a sphere of the same volume.')+' The orientation and surface shading are approximate.'
+  if(['pan','atlas','pandora','proteus','larissa'].includes(b.id))return 'The shape follows a reconstruction from spacecraft images. The lighting reveals the terrain of that mesh. The model uses a uniform colour because there is no registered global surface image here.'
+  if(scanned.has(b.id))return 'The shape comes from spacecraft observations. '+(b.metric?'The model is scaled along its long axis.':'The mean diameter is the diameter of a sphere of the same volume.')+' The orientation and surface shading are approximate.'
   return ({sun:'The nominal radius is 695,700 km. The image shows the photosphere in enhanced colour. The glow outside the disc illustrates glare.',
     earth:'The planet turns beneath a fixed cloud pattern. The same direction to the Sun determines the terminator, the visibility of city lights and the shadows of eclipses.',
     saturn:'The main rings extend to 136,770 km from the centre. Saturn casts a shadow on them and they cast a shadow on Saturn.',
@@ -459,10 +495,6 @@ function note(b){
     neptune:'Neptune has a blue-green hue close to Uranus’s. This view reduces the blue contrast in the older map. The colours remain approximate.',
     charon:'Pluto and Charon both turn once per mutual orbit. Their shared centre of mass lies about 2,100 km from Pluto’s centre, outside Pluto itself.',
     moon:'Lunar Orbiter Laser Altimeter measurements give the surface slopes. The Moon keeps approximately the same face towards Earth. Its distance varies along its orbit.',
-    titan:'Titan’s thick orange haze conceals its surface. The view combines a surface mosaic with an illustrative haze colour.',
-    haumea:'The three principal widths of the ellipsoid are about 2,322, 1,704 and 1,026 km. The ring is 70 km wide. Its surface colour is illustrative.',
-    eris:'This model shows the measured size with an illustrative colour. There is no resolved global surface map.',
-    makemake:'The diameter is an estimate. The reddish colour is illustrative. There is no resolved global surface map.'
   })[b.id]||'The surface map combines observations taken at different times. Image seams, missing coverage and contrast adjustments can affect its appearance.'
 }
 el('labels').onpointerover=e=>{cam.hover=byId[e.target.dataset.key];invalidate()}
@@ -544,11 +576,16 @@ let previousKey=''
 function legend(field){
   const list=[['main','Main belt'],['trojans','Jupiter’s Trojans'],['outer','Beyond Neptune']]
   const visible=field?list.filter((entry,i)=>field.getComponent(i)>.035):[]
-  const key=visible.map(([id])=>id).join('/')
+  const colour=el('colours').checked
+  const key=visible.map(([id])=>id).join('/')+(colour?'*':'')
   if(key===previousKey)return
   previousKey=key
   const box=el('legend')
   box.hidden=!visible.length;box.replaceChildren()
+  if(visible.length&&!colour){
+    box.innerHTML='<span><i class="dot"></i>Asteroids and small bodies <svg><use href="#info"/></svg></span>'
+    bounds();return
+  }
   for(const [id,name] of visible){
     const label=document.createElement('span')
     label.innerHTML='<i class="dot '+id+'"></i>'+name
@@ -571,12 +608,13 @@ function draw(now,elapsed){
     lightTime({pos:origin},jd)
     for(const body of all)body.screen=cam.project(body)
   }
+  stage.classList.toggle('close-up',all.some(o=>o.screen.visible&&o.screen.r>Math.min(cam.h,cam.w)*.48))
   background(origin,el('stars').checked,{jd,mode:natural?'natural':'atlas',camera:cam.camera,
     height:cam.h,width:cam.w,dpr:renderer.getPixelRatio(),exposure:2**Number(el('exposure').value)})
   const fill=el('fill').checked&&!natural
   universe.render(all,origin,dist,jd,fill,natural,renderer.capabilities.maxTextureSize)
   const field=belt(cam,jd,!natural&&!cam.observer&&{
-    main:el('belts').checked,trojans:el('trojans').checked,outer:el('beyond').checked
+    colour:el('colours').checked,main:el('belts').checked,trojans:el('trojans').checked,outer:el('beyond').checked
   })
   legend(field)
   orbits(cam,jd,lines.on,lines)
@@ -604,7 +642,7 @@ function draw(now,elapsed){
   message.hidden=!status
   message.disabled=!canLight
 }
-message.onclick=()=>{el('fill').checked=layer.natural||!el('fill').checked;layer.setNatural(false)}
+message.onclick=()=>{el('fill').checked=layer.natural||!el('fill').checked;layer.setNatural(false);invalidate()}
 function loop(now){
   requestAnimationFrame(loop)
   if(document.hidden||historical)return
@@ -623,9 +661,24 @@ function loop(now){
 locate(jd);resize();route(true)
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();message.hidden=false;message.textContent='Restoring the 3D view…'})
 canvas.addEventListener('webglcontextrestored',invalidate)
+function meshReport(){
+  const object=cam.b.model
+  if(!object)return null
+  let triangles=0
+  const maps=[]
+  object.traverse(m=>{
+    if(!m.isMesh)return
+    triangles+=(m.geometry.index?.count||m.geometry.attributes.position?.count||0)/3
+    if(m.material?.map?.image)maps.push(m.material.map.image.width)
+  })
+  const u=object.userData.u
+  return {triangles,texture:u?.surface.value?.image.width||Math.max(0,...maps),relief:u?.terrain.value?.image.width||0,
+    selfShadow:!!u?.shadeEnabled.value,failed:!!object.userData.failed}
+}
 if(params.has('review'))window.solarReview={
+  meshReport,
   go:id=>go(id,true),setDate,view:()=>({id:cam.id,jd,auto,speed,run,sign,az:cam.az,el:cam.el,dist:cam.dist,scale:cam.scale,moving:cam.moving||dirty||!!cam.flight,
-    free:cam.free,paths:scene.children.filter(x=>x.name.startsWith('orbit-')&&x.visible).map(x=>x.name.slice(6)),origin:cam.origin?.toArray(),natural:layer.natural,observer:cam.observer?.id,historical,state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
+    detail:cam.b.model?.userData.original?true:false,pending:!!cam.b.model?.userData.pending,free:cam.free,paths:scene.children.filter(x=>x.name.startsWith('orbit-')&&x.visible).map(x=>x.name.slice(6)),origin:cam.origin?.toArray(),natural:layer.natural,observer:cam.observer?.id,historical,state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
 }
 requestAnimationFrame(loop)
 

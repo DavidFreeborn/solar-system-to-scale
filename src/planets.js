@@ -111,7 +111,8 @@ const small = [
   // id, name, kind, reference radius, pole RA/Dec, W0, rate, optional fields
   ['ceres', 'Ceres', 'dwarf', 469.7, 291.418, 66.764, 171.357, 952.1532, {eq:482.2, mid:482.1, polar:445.9}],
   ['vesta', 'Vesta', 'asteroid', 262.5, 309.031, 42.235, 286.591, 1617.3329428],
-  ['bennu', 'Bennu', 'asteroid', Math.cbrt(6*.061354/Math.PI)/2, 85.4522, -60.3678, 0, 8640/4.296061],
+  // OSIRIS-REx bennu_v17.tpc. W uses TDB days and includes spin acceleration.
+  ['bennu', 'Bennu', 'asteroid', Math.cbrt(6*.061354/Math.PI)/2, 85.45864, -60.36468, 150.48977, 2011.143058731885, {wQuadratic:2e-6}],
   ['itokawa', 'Itokawa', 'asteroid', .2675, 90.53, -66.30, 0, 712.143, {metric:'Length'}],
   ['comet', 'Comet 67P', 'comet', 2.17, 69.3, 64.1, 0, 8640/12.055, {metric:'Nucleus length', alias:'Churyumov Gerasimenko'}],
   ['arrokoth', 'Arrokoth', 'kuiper', 17.5, 317.5, -24.9, 0, 8640/15.918, {metric:'Length', alias:'2014 MU69 Ultima Thule'}],

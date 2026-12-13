@@ -2,18 +2,44 @@ import * as T from 'three'
 import {byId,frame,sun} from '../space.js'
 import {construction,hue,ringPoints,vec} from './cosmos-geometry.js'
 import {captions} from './cosmos-labels.js'
+import {epicycleWindow} from './cosmos-detail.js'
 
 const aliases={'Mean Sun':'sun','Mean Moon':'moon'}
 const bodyId=body=>aliases[body.name]||(body.id||body.name||'').toLowerCase()
 const sizes={sun:15,earth:10,venus:8,mercury:6.6,mars:8.6,jupiter:12,saturn:8.6,moon:5.8}
 const zero=new T.Vector3()
 
+// Historical globes are symbols. Their positions always come directly from
+// the model. Constrain both projected radii of every close pair, including
+// Saturn's outer ring. Exact conjunctions share an anchor and keep two labels.
+export function symbolLayout(data,project,unit,w,h){
+  const scale=unit*Math.min(1,Math.max(.62,Math.min(w,h)/460))
+  const entries=(data.bodies||[]).map(b=>{
+    const r=scale*(b.size||sizes[bodyId(b)]||7)
+    const {x,y,depth,r:pixels}=project(b.position,r)
+    const outer=pixels*(bodyId(b)==='saturn'?2.42:1)
+    return {b,x,y,depth,outer,r,limit:1}
+  })
+  for(let i=0;i<entries.length;i++){
+    const p=entries[i]
+    for(let j=0;j<i;j++){
+      const q=entries[j]
+      if(p.depth<=0||q.depth<=0)continue
+      const d=Math.hypot(q.x-p.x,q.y-p.y)
+      const limit=.84*d/(p.outer+q.outer)
+      p.limit=Math.min(p.limit,limit)
+      q.limit=Math.min(q.limit,limit)
+    }
+  }
+  return new Map(entries.map(p=>[p.b,p.r*p.limit]))
+}
+
 // The main body shaders expect a camera at the origin. Express positions
 // relative to the eye while keeping orbital planes in their original frame.
 export function viewpoint(camera,w,h,data,state){
   const {zoom=1,dx=0,dy=0,tilt=0,azimuth=0}=state
   const base=data.baseExtent||data.extent
-  const span=Math.max(32,Math.min(w*.5-28,h*.5-18))*.93
+  const span=Math.max(32,Math.min(w*.5-24,h*.5-18))*.99
   const distance=base*4.8
   const focal=distance*span*zoom/data.extent
   const sa=Math.sin(azimuth),ca=Math.cos(azimuth),st=Math.sin(tilt),ct=Math.cos(tilt)
@@ -106,21 +132,10 @@ export function createCosmos(container,overlay,redraw,host){
     root.position.copy(eye).negate()
     const bodies=data.bodies||[],joints=[],rings=[],hits=[]
     const star=bodies.find(b=>bodyId(b)==='sun'),earth=bodies.find(b=>bodyId(b)==='earth')
-    const moon=bodies.find(b=>bodyId(b)==='moon')
-    const factor=unit*Math.min(1,Math.max(.62,Math.min(w,h)/460))
-    // Retain historical centre positions even where the distances are
-    // compressed. Reduce the symbolic diameters instead of moving the Moon.
-    const pair=earth&&moon?vec(earth.position).distanceTo(vec(moon.position)):Infinity
-    const pairFactor=Math.min(factor,pair*.82/(sizes.earth+sizes.moon))
-    const radius=b=>{
-      const symbol=b.size||sizes[bodyId(b)]||7
-      if(b===moon||b===earth)return symbol*pairFactor
-      const ratioCap=data.actual?symbol*.011:Infinity
-      return Math.min(symbol*factor,ratioCap)
-    }
+    const radii=symbolLayout(data,project,unit,w,h)
     const jd=2451545+(state.key==='kepler'?0:state.value||0)
-    const observer=star?eye.clone().sub(vec(star.position)).multiplyScalar(sun.r/radius(star)):zero
-    background(observer,true,{jd,camera,height:h,width:w,dpr,mode:'atlas',exposure:.76})
+    const observer=star&&radii.get(star)>0?eye.clone().sub(vec(star.position)).multiplyScalar(sun.r/radii.get(star)):zero
+    background(observer,!data.noSky,{jd,camera,height:h,width:w,dpr,mode:'atlas',exposure:.76})
     // Only the shared background and the requested historical objects may
     // enter this pass. Modern paths, markers and small-body clouds stay hidden.
     const hidden=[]
@@ -133,11 +148,13 @@ export function createCosmos(container,overlay,redraw,host){
     const borrowed=new Set()
     try{
       for(const [i,b] of bodies.entries()){
-        const r=radius(b),pos=project(b.position,r)
+        const r=radii.get(b),pos=project(b.position,r)
         if(pos.depth<=camera.near)continue
-        const padding=r*2.6
+        const padding=pos.r*2.6
         if(pos.x< -padding||pos.x>w+padding||pos.y< -padding||pos.y>h+padding)continue
         const body=byId[bodyId(b)]
+        hits.push({...pos,r:pos.r*(body?.id==='saturn'?2.42:1),name:b.name,color:b.color})
+        if(pos.r<.08)continue
         if(body&&sizes[body.id]){
           if(!body.model)universe.request(body)
           if(body.model&&!borrowed.has(body)){
@@ -145,23 +162,37 @@ export function createCosmos(container,overlay,redraw,host){
             placeModel(body,b,eye,earth,star,r,jd)
           }else proxy(i,b,r)
         }else proxy(i,b,r)
-        hits.push({...pos,r:pos.r*(body?.id==='saturn'?2.36:1),name:b.name,color:b.color})
       }
       artwork.begin(pixel)
-      if(state.orbits!==false){
+      {
+        const cycles=new Map()
         for(const ring of data.rings||[]){
-          const steps=ring.radius/pixel>500?640:256
+          if(ring.epicycle?state.epicycles===false:state.orbits===false)continue
+          const steps=ring.radius/pixel>500?640:ring.radius/pixel<25?72:256
           const points=ringPoints(ring,steps)
-          artwork.line(points,ring)
+          let style=ring
+          if(ring.epicycle){
+            const k=cycles.get(ring.owner)||0
+            cycles.set(ring.owner,k+1)
+            style={...ring,color:k%2?'#83e5da':'#ffce78',opacity:.96,width:1.8}
+          }else if(state.key==='tycho'&&['Sun','Mars'].includes(ring.owner)){
+            style={...ring,color:hue(ring.color),opacity:.96,width:2}
+          }
+          artwork.line(points,style)
           if(ring.name){
             const anchors=[.1,.36,.65,.88,.24,.5,.72,.01].map(t=>project(points[Math.round(steps*t)]))
-            rings.push({...ring,anchors})
+            rings.push({...style,anchors})
           }
         }
-        for(const path of data.paths||[])artwork.path(path)
+        for(const path of data.paths||[]){
+          if(path.epicycle?state.epicycles===false:state.orbits===false&&!path.fill)continue
+          artwork.path(path)
+        }
         for(const j of data.joints||[]){
+          const isCycle=j.epicycle??(!j.name&&!j.crossing&&!j.movingCentre)
+          if(isCycle?state.epicycles===false:state.orbits===false)continue
           const p=project(j.position)
-          if(p.depth>camera.near)joints.push({...p,name:j.name,color:j.color,r:4})
+          if(p.depth>camera.near)joints.push({...p,name:j.name,color:j.color,r:j.crossing?6:4,crossing:j.crossing})
         }
       }
       for(const s of data.solids||[])artwork.solid(s)
@@ -184,7 +215,9 @@ export function createCosmos(container,overlay,redraw,host){
       for(const obj of hidden)obj.visible=true
     }
     hits.sort((a,b)=>a.depth-b.depth)
-    captions(ctx,w,h,state,hits,joints,rings)
+    const detail=epicycleWindow(data,state,w,h,project,hits)
+    if(detail)hits.detail=detail
+    captions(ctx,w,h,state,hits,joints,rings,detail)
     return hits
   }
   function dispose(){

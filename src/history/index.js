@@ -3,11 +3,28 @@ import { draw } from './draw.js'
 import { sceneFor } from './systems.js'
 import { createCosmos } from './cosmos.js'
 import { antikytheraDrag } from './antikythera.js'
+import { rates } from '../rates.js'
 
 const icon = d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
 const prev=icon('M15 5l-7 7 7 7'), next=icon('M9 5l7 7-7 7')
 const play=icon('M7 4l12 8-12 8z'), pause=icon('M8 5v14M16 5v14')
 const fit=icon('M4 9V4h5M15 4h5v5m0 6v5h-5M9 20H4v-5')
+const rotationRates=[1,2,5,10,20,45,90].map(x=>[x,x+'° / sec'])
+const pad=n=>String(n).padStart(2,'0')
+
+// Use elapsed days rather than calendar dates. Exact starting phases in
+// these reconstructions are illustrative, and their calendars differ.
+export function elapsedTime(days){
+  const total=Math.floor(days*86400+.00001)
+  const day=Math.floor(total/86400)
+  const seconds=total-day*86400
+  const clock=[Math.floor(seconds/3600)%24,Math.floor(seconds/60)%60,seconds%60].map(pad).join(':')
+  return ['Day '+day.toLocaleString('en-GB').replace('-','−'),clock]
+}
+
+export function closestRate(speed,choices=rates){
+  return choices.reduce((a,b)=>Math.abs(Math.log(b[0]/speed))<Math.abs(Math.log(a[0]/speed))?b:a)[0]
+}
 const markup=`
   <div class="hist-top">
     <button id="hist-exit">${icon('M20 12H4m7-7-7 7 7 7')}<span>Modern view</span></button>
@@ -17,7 +34,7 @@ const markup=`
   </div>
   <div class="hist-body">
     <nav id="hist-list" aria-label="Historical models">
-      ${models.map((m,i)=>`<button data-index="${i}"><span>${m.name}</span><small>${m.date}</small></button>`).join('')}
+      ${models.map((m,i)=>`<button data-index="${i}"><span>${m.name}</span><small>${[m.date,m.centre&&m.centre+' at centre'].filter(Boolean).join(' · ')}</small></button>`).join('')}
     </nav>
     <div class="hist-content">
       <div id="hist-picker">
@@ -25,17 +42,21 @@ const markup=`
         <select id="hist-model" aria-label="Historical model">${models.map((m,i)=>`<option value="${i}">${m.name}</option>`).join('')}</select>
         <button id="hist-next" aria-label="Next model">${next}</button>
       </div>
-      <div id="hist-intro" aria-live="polite"><h2 id="hist-title"></h2><p id="hist-caption"></p></div>
+      <div id="hist-intro" aria-live="polite"><h2 id="hist-title"></h2><p id="hist-caption"></p><p id="hist-spacing"></p></div>
       <div class="hist-stage">
         <div id="hist-cosmos"></div>
-        <canvas id="hist-canvas" role="img" aria-labelledby="hist-title" aria-describedby="hist-caption"></canvas>
+        <canvas id="hist-canvas" role="img" aria-labelledby="hist-title" aria-describedby="hist-caption hist-spacing"></canvas>
         <button id="hist-pullback" hidden>Whole view</button>
       </div>
       <div class="hist-tools">
         <div id="hist-tabs" role="group" aria-label="Diagram view"></div>
         <select id="hist-view" aria-label="Diagram view"></select>
-        <button id="hist-labels" aria-pressed="true">Names</button>
-        <button id="hist-orbits" aria-pressed="true">Orbits</button>
+        <div id="hist-overlays">
+          <button id="hist-labels" aria-pressed="true">Names</button>
+          <button id="hist-orbits" aria-pressed="true">Orbits</button>
+          <button id="hist-epicycles" aria-pressed="true">Epicycles</button>
+          <label id="hist-showareas" hidden><input type="checkbox" id="hist-areas">Show arcs</label>
+        </div>
         <div id="hist-scale">
           <button id="hist-out" aria-label="Zoom out" title="Zoom out">${icon('M5 12h14')}</button>
           <button id="hist-fit" aria-label="Reset view" title="Reset view">${fit}</button>
@@ -45,8 +66,9 @@ const markup=`
       <div class="hist-time">
         <button id="hist-play"></button>
         <button id="hist-start" aria-label="Restart" title="Restart">${icon('M4 5v5h5M4 10a8 8 0 1 1 1 7')}</button>
-        <input id="hist-time" type="range" min="0" step="0.01" aria-label="Elapsed days">
-        <span id="hist-when"></span>
+        <input id="hist-time" type="range" min="0" step="0.000001" aria-label="Elapsed days">
+        <span id="hist-when"><span id="hist-days"></span><small id="hist-clock"></small></span>
+        <button id="hist-reverse" aria-label="Reverse time" title="Reverse time" aria-pressed="false">${icon('M4 12h16M10 6l-6 6 6 6')}</button>
         <select id="hist-rate" aria-label="Playback speed"></select>
       </div>
     </div>
@@ -71,54 +93,81 @@ export function openHistory(key='',host){
   const buttons=[...$('list').querySelectorAll('button')]
   const canvas=$('canvas'), ctx=canvas.getContext('2d')
   const field=$('time'),rate=$('rate'),info=$('info')
-  const state={labels:true,mode:0,orbits:true}
+  const state={labels:true,mode:0,orbits:true,epicycles:true,areas:false}
   let model,index,playing=!window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let width=0,height=0,frame=0,last=0,changed=true,start=0
   const cosmos=createCosmos($('cosmos'),canvas,()=>{changed=true},host)
-  let spatial=false,hits=[],down=null
+  let spatial=false,hits=[],down=null,manualRate=0,direction=1,transition=null
+  const reduceMotion=window.matchMedia('(prefers-reduced-motion: reduce)')
   const resetView=()=>{
-    Object.assign(state,{zoom:1,dx:0,dy:0,tilt:.38,azimuth:0,focus:''})
+    transition=null
+    const tilt=['kepler','eudoxus'].includes(model.key) ? .38 : .27
+    Object.assign(state,{zoom:1,dx:0,dy:0,tilt,azimuth:0,focus:''})
     $('pullback').hidden=true
     changed=true
   }
   function describe(){
     const choice=model.options[state.mode]
     let line=model.lines[state.mode]||model.lines[0]
-    if(model.key==='ellipse'&&state.mode>1){
-      line=choice==='Moon'?'The Moon accompanies Earth on its annual path. Its orbit is shown as a circle.':
-        'The two shaded regions on the orbit of '+choice+' each take '+(choice==='Mars'?'60 days':'one tenth of a year on '+choice)+' to sweep out.'
+    if(model.key==='ellipse'){
+      const body=state.mode>1?choice:'Mars'
+      if(choice==='Moon')line='The Moon travels round Earth as Earth moves round the Sun.'
+      else if(state.areas){
+        const interval=body==='Mars'?'60 days':'a tenth of its year'
+        line=body+' takes '+interval+' to travel along each arc. The two shaded regions have equal areas.'
+      }else if(state.mode!==1)line='The Sun lies at one focus of each ellipse. Planets move fastest when closest to the Sun.'
     }
     $('caption').textContent=line
+    const scale=model.scales?.[state.mode]||model.scale||''
+    $('spacing').textContent=scale
+    $('spacing').hidden=!scale
+  }
+  function setMode(){
+    spatial=!!cosmos&&!['tusi','antikythera'].includes(model.key)&&!model.flatModes?.includes(state.mode)
+    $('cosmos').hidden=!spatial
+    $('orbits').hidden=!spatial&&!model.flatModes?.includes(state.mode)
+    $('epicycles').hidden=!spatial
+    $('showareas').hidden=model.key!=='ellipse'||model.options[state.mode]==='Moon'
+    $('view').hidden=model.options.length===1
+    $('tabs').hidden=model.options.length===1
+    hits=[]
+    resetView()
+    describe()
+  }
+  function speeds(value){
+    const list=model.angle?rotationRates:rates
+    const base=model.speeds?.[state.mode]??model.speed
+    const speed=value||(!model.angle&&manualRate)||closestRate(base*(model.angle?1:86400),list)
+    rate.replaceChildren(...list.map(([v,label])=>new Option((direction<0?'− ':'')+label,v,false,v===speed)))
+    rate.title=rate.selectedOptions[0].textContent
+    const reverse=$('reverse')
+    reverse.setAttribute('aria-pressed',String(direction<0))
+    reverse.title=direction<0?'Run forwards':model.angle?'Reverse rotation':'Reverse time'
+    reverse.setAttribute('aria-label',reverse.title)
   }
   function choose(key){
     if(info.open)info.close()
-    index=Math.max(0,models.findIndex(m=>m.key===key))
+    const couple=key==='tusi'&&!models.some(m=>m.key==='tusi')
+    index=Math.max(0,models.findIndex(m=>m.key===(couple?'ibn':key)))
     model=models[index]
-    spatial=!!cosmos&&!['tusi','antikythera'].includes(model.key)
-    $('cosmos').hidden=!spatial
-    $('orbits').hidden=!spatial
-    hits=[]
-    Object.assign(state,{key:model.key,value:model.start,mode:0})
-    resetView()
+    Object.assign(state,{key:model.key,value:model.start,mode:couple?model.flatModes?.[0]||0:0})
+    setMode()
     buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)))
     if(dialog.open)buttons[index].scrollIntoView({block:'nearest'})
     $('model').value=index
     $('date').textContent=model.date
     $('title').textContent=model.title
-    describe()
     $('view').innerHTML=model.options.map((s,i)=>`<option value="${i}">${s}</option>`).join('')
-    $('tabs').innerHTML=model.options.length>3?'':model.options.map((s,i)=>`<button aria-pressed="${i===0}" data-option="${i}">${s}</button>`).join('')
+    $('view').value=state.mode
+    $('tabs').innerHTML=model.options.length>3||model.options.length===1?'':model.options.map((s,i)=>`<button aria-pressed="${i===state.mode}" data-option="${i}">${s}</button>`).join('')
     field.setAttribute('aria-label',model.angle?'Angle in degrees':'Elapsed days')
-    rate.innerHTML=[.1,.5,1,2,5,10,-1].map(factor=>{
-      const speed=Math.round(model.speed*factor*1000)/1000
-      return `<option value="${factor}">${speed}${model.angle?'°/s':' d/s'}</option>`
-    }).join('')
-    rate.value='1'
+    speeds()
     start=0
     $('info-title').textContent=model.name
     $('copy').innerHTML=`<p class="hist-date">${model.date}</p>
       ${model.text.map(s=>'<p>'+s+'</p>').join('')}
-      <p class="hist-caveat">${spatial?'The planets are enlarged and use modern imagery. Starting angles are illustrative. The stars provide a modern backdrop.':'The starting positions are illustrative.'}</p>
+      <p class="hist-caveat">${model.key!=='antikythera'?'The globe sizes adapt to the available space. They use modern imagery and a modern star catalogue. Starting angles are illustrative.':'The starting positions are illustrative.'}</p>
+      ${model.wiki?`<a href="${model.wiki}" target="_blank" rel="noopener noreferrer">${model.name} on Wikipedia ↗</a>`:''}
       <h3>Sources</h3>${model.refs.map(([title,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`).join('')}`
     if(location.hash!=='#history/'+model.key){
       history.replaceState(history.state,'','#history/'+model.key)
@@ -134,26 +183,39 @@ export function openHistory(key='',host){
   }
   function render(now){
     if(playing && !info.open && !document.hidden){
-      if(last)state.value+=Math.min(.1,(now-last)/1000)*model.speed*Number(rate.value)
+      if(last)state.value+=Math.max(0,(now-last)/1000)*direction*Number(rate.value)/(model.angle?1:86400)
       if(model.angle)state.value=((state.value%360)+360)%360
       last=now
       changed=true
     }else last=0
-    if(changed && width && height){
+    if((changed||transition) && width && height){
       changed=false
       const value=state.value
       // Extend the timeline in whole intervals. A wrap of the slider never
       // changes the positions of the bodies, even for incommensurate periods.
       if(!model.angle && (value<start||value>start+model.span))start=Math.floor(value/model.span)*model.span
       field.min=start;field.max=start+model.span;field.value=value
-      const label=model.angle?Math.round(value)+'°':'Day '+(Math.round(value*10)/10).toLocaleString('en-GB')
-      field.setAttribute('aria-valuetext',label)
-      $('when').textContent=label
-      const speed=model.speed*Number(rate.value)
-      rate.title=(Math.round(speed*1000)/1000)+(model.angle?' degrees per second':' days per second')
+      const [label,clock]=model.angle?[Math.round(value)+'°','']:elapsedTime(value)
+      field.setAttribute('aria-valuetext',label+' '+clock)
+      $('days').textContent=label
+      $('clock').textContent=clock
       if(spatial){
-        const pose=model.key==='kepler'?{...state,azimuth:state.azimuth+state.value*Math.PI/180}:state
-        hits=cosmos.render(sceneFor(state,model),pose)
+        const pose={...state}
+        if(model.key==='kepler')pose.azimuth+=state.value*Math.PI/180
+        const data=sceneFor(state,model)
+        if(transition){
+          const progress=Math.min(1,Math.max(0,(now-transition.start)/340))
+          const t=progress*progress*(3-2*progress)
+          const old=transition.data
+          const mix=(a,b)=>a*(1-t)+b*t
+          data.centre=[0,1,2].map(i=>mix(old.centre[i]||0,data.centre[i]||0))
+          data.extent=old.extent**(1-t)*data.extent**t
+          data.baseExtent=old.baseExtent**(1-t)*data.baseExtent**t
+          for(const key of ['dx','dy','zoom'])pose[key]=mix(transition[key],state[key])
+          if(progress>=1)transition=null
+        }
+        $('epicycles').hidden=!data.rings.some(r=>r.epicycle)
+        hits=cosmos.render(data,pose)
       }else draw(ctx,width,height,state)
     }
     frame=requestAnimationFrame(render)
@@ -167,6 +229,8 @@ export function openHistory(key='',host){
     changed=true
   }
   const observer=new ResizeObserver(size)
+  const resetClock=()=>{last=0;changed=true}
+  document.addEventListener('visibilitychange',resetClock)
   function close(){
     if(info.open)info.close()
     if(state.focus)resetView()
@@ -176,6 +240,7 @@ export function openHistory(key='',host){
   function finish(){
     if(active?.close!==close)return
     observer.disconnect()
+    document.removeEventListener('visibilitychange',resetClock)
     cancelAnimationFrame(frame)
     cosmos?.dispose()
     dialog.remove()
@@ -198,8 +263,8 @@ export function openHistory(key='',host){
   $('view').onchange=e=>{
     state.mode=Number(e.target.value)
     for (const b of $('tabs').children)b.setAttribute('aria-pressed',String(Number(b.dataset.option)===state.mode))
-    describe()
-    resetView()
+    setMode()
+    if(model.speeds){speeds();resetClock()}
   }
   $('tabs').onclick=e=>{
     if(!e.target.matches('button'))return
@@ -216,9 +281,24 @@ export function openHistory(key='',host){
     $('orbits').setAttribute('aria-pressed',String(state.orbits))
     changed=true
   }
+  $('epicycles').onclick=()=>{
+    state.epicycles=!state.epicycles
+    $('epicycles').setAttribute('aria-pressed',String(state.epicycles))
+    changed=true
+  }
+  $('areas').onchange=()=>{
+    state.areas=$('areas').checked
+    describe()
+    changed=true
+  }
   $('play').onclick=()=>setPlaying(!playing)
   $('start').onclick=()=>{start=0;state.value=0;changed=true}
-  rate.onchange=()=>{changed=true;setPlaying(true)}
+  rate.onchange=()=>{
+    if(!model.angle)manualRate=Number(rate.value)
+    rate.title=rate.selectedOptions[0].textContent
+    resetClock()
+  }
+  $('reverse').onclick=()=>{direction*=-1;speeds(Number(rate.value));resetClock()}
   field.oninput=()=>{setPlaying(false);state.value=Number(field.value);changed=true}
   dialog.addEventListener('keydown',e=>{
     if(info.open || e.altKey || e.ctrlKey || e.metaKey || e.target.matches('select,input,a'))return
@@ -232,6 +312,7 @@ export function openHistory(key='',host){
     if(e.key==='-')zoom(1/1.35)
   })
   function zoom(factor,x=width/2,y=height/2){
+    transition=null
     const z=Math.max(.25,Math.min(spatial?24:15,state.zoom*factor))
     const ratio=z/state.zoom
     state.dx=(state.dx-x+width/2)*ratio+x-width/2
@@ -253,13 +334,17 @@ export function openHistory(key='',host){
     return Math.max(1,Math.hypot(x-u,y-v))
   }
   canvas.onpointerdown=e=>{
+    transition=null
     canvas.setPointerCapture(e.pointerId)
     pointers.set(e.pointerId,[e.offsetX,e.offsetY])
     down=pointers.size===1?[e.offsetX,e.offsetY]:null
   }
   canvas.onpointermove=e=>{
     const old=pointers.get(e.pointerId)
-    if(!old)return
+    if(!old){
+      canvas.style.cursor=spatial&&pointed(e.offsetX,e.offsetY)?'pointer':''
+      return
+    }
     const before=pointers.size===2?span():0
     const x=e.offsetX,y=e.offsetY
     if(down&&Math.hypot(x-down[0],y-down[1])>4)down=null
@@ -283,15 +368,30 @@ export function openHistory(key='',host){
     changed=true
   }
   canvas.oncontextmenu=e=>e.preventDefault()
+  function pointed(x,y){
+    const contains=box=>box&&x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]
+    if(contains(hits.detail?.box))return {name:hits.detail.owner,inset:true}
+    const dist=h=>Math.hypot(h.x-x,h.y-y)
+    return hits.find(h=>contains(h.label))||
+      hits.filter(h=>dist(h)<Math.max(12,h.r)).sort((a,b)=>dist(a)-dist(b))[0]
+  }
   canvas.onlostpointercapture=canvas.onpointercancel=e=>pointers.delete(e.pointerId)
   canvas.onpointerup=e=>{
     pointers.delete(e.pointerId)
     if(!down||!spatial)return
     const [x,y]=down
     down=null
-    const hit=hits.find(h=>Math.hypot(h.x-x,h.y-y)<Math.max(11,h.r)||
-      (h.label&&x>=h.label[0]&&x<=h.label[2]&&y>=h.label[1]&&y<=h.label[3]))
+    const hit=pointed(x,y)
+    if(hit?.inset){
+      const mode=model.options.indexOf(hit.name)
+      if(mode>=0&&mode!==state.mode){
+        $('view').value=mode
+        $('view').dispatchEvent(new Event('change'))
+        return
+      }
+    }
     if(!hit||hit.name===state.focus)return
+    if(!reduceMotion.matches)transition={...state,start:performance.now(),data:sceneFor(state,model)}
     Object.assign(state,{focus:hit.name,zoom:1,dx:0,dy:0})
     $('pullback').hidden=false
     changed=true

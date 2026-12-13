@@ -1,4 +1,3 @@
-import { solids, shells } from './geometry.js'
 import { antikytheraModel } from './antikythera.js'
 import { order, solarOrder } from './systems.js'
 
@@ -7,36 +6,72 @@ const distances=['JPL · Orbital elements','https://ssd.jpl.nasa.gov/planets/app
 const revised=['Ramasubramanian, Srinivas and Sriram · Nīlakaṇṭha’s revision (PDF)','https://iks.iitgn.ac.in/wp-content/uploads/2016/02/The-Traditional-Indian-Planetary-Model-and-its-Revision-by-Nilakantha-Somayaji-K-Ramasubramanian-MD-Srinivas-MS-Sriram-2011.pdf']
 const cop='https://www.reed.edu/math/wieting/mathematics537/DeRevolutionibus.pdf'
 const comparison=['Ragep · The Mercury models of Ibn al-Shāṭir and Copernicus','https://doi.org/10.1017/S0957423918000085']
+const ancient=['C. M. Linton · The Ptolemaic universe, pp. 52–85 (PDF)','https://web.math.princeton.edu/~eprywes/F22FRS/Linton/From_Eudoxus_to_Einstein_A_History_of_Mathematical..._----_%283_The_Ptolemaic_universe%29.pdf#page=33']
+const pair=['University of Virginia · The Ṭūsī couple','https://galileoandeinstein.phys.virginia.edu/more_stuff/Applets/Tusi%20Couple/tusi_couple.html']
 const linton=['C. M. Linton · From Eudoxus to Einstein, chapters 4–5 (book details, PDF)','https://assets.cambridge.org/97805218/27508/frontmatter/9780521827508_frontmatter.pdf']
-const basic={speed:8,span:1096,start:33}
+const basic={speed:8,span:1096,start:545}
 const bodies=['Whole system',...order]
 const planets=['Whole system','Orbit ratios',...solarOrder]
-const scheme='Each body has a separate scale. The sizes of the circles within each construction preserve their ratios. Select a body to follow its construction while the other bodies continue moving.'
+const scheme='The large circles use separate scales. Each smaller circle keeps its ratio to the large one that carries it. This layout can make circles from different constructions overlap.'
+const wiki=slug=>'https://en.wikipedia.org/wiki/'+slug
+const separate='Each body has its own distance scale. Globe sizes are illustrative.'
+const spacing='Orbit spacing and globe sizes are illustrative.'
+const proportions='Planetary distances share one scale. The Moon’s orbit and the globes are enlarged.'
 const lunar='The first epicycle follows the mean Moon. The second increases the correction near the quarter phases.'
 const diagrams=[
-  antikytheraModel,
   {
-    ...basic,key:'ptolemy',name:'Ptolemy',date:'2nd century',options:bodies,start:143,
+    ...basic,key:'eudoxus',name:'Eudoxus of Cnidus',date:'4th century BC',centre:'Earth',wiki:wiki('Eudoxus_of_Cnidus'),
+    options:['Whole system','Daily rotation',...order],speeds:{1:.035},start:42,
+    scale:'Every sphere shares Earth’s centre. Sizes and spacing are illustrative.',
     lines:[
-      'Each planet rides a small circle, or epicycle, whose centre travels around Earth on a larger circle.',
+      'Earth stands still. Each planet traces a figure eight as its spheres carry it around the zodiac.',
+      'The outer sphere makes one turn a day. Each inner sphere shares this motion.',
+      'The Moon follows a tilted circle. The line where it crosses the zodiac turns slowly backwards.',
+      'Mercury and Venus share the Sun’s yearly motion. Each has its own figure eight.',
+      'The two innermost spheres turn at equal speeds in opposite directions. Their tilted axes produce the figure eight.',
+      'A slight tilt lets the Sun stray above and below the zodiac, as some Greek astronomers believed it did.',
+      'Mars reverses direction every 260 days. The real interval is about 780 days, three times as long.',
+      'As Jupiter traces the figure eight, its slower drift round the zodiac sometimes reverses.',
+      'Saturn takes thirty years to travel around the zodiac. Its two inner spheres turn in just over a year.'
+    ],
+    text:[
+      'All the heavens turn around a stationary Earth. The traditional count gives 27 spheres. One carries the stars, three each carry the Sun and Moon, and four carry each of the five planets.',
+      'The first sphere of each set turns daily with the stars. The second carries a planet east through the zodiac. The last two turn oppositely about tilted axes. Together they trace a figure eight called a hippopede. Each figure eight moves with the second sphere.',
+      'The whole system follows the stars. Daily rotation shows the common westward turn against a fixed Earth. The grid marks the sphere of the stars.',
+      'Eudoxus’s account is lost. This follows one interpretation of the later testimony in Simplicius. The periods are rounded. The tilts of the paired spheres are Dreyer’s trial values. The Sun’s tilt and slow drift are particularly uncertain.'
+    ],
+    refs:[['Alan Bowen · Simplicius on Eudoxus, translation and commentary (PDF)','https://www.sciamvs.org/files/SCIAMVS_09_025-131_Bowen.pdf#page=34'],
+      ['J. L. E. Dreyer · The homocentric spheres (PDF)','https://www.mathship.com/900/Astronomy/Dreyer-AHistoryOfAstronomyFromThalesToKepler1953.pdf#page=111'],
+      ['Henry Mendell · Reconstructions of the spheres','https://web.calstatela.edu/faculty/hmendel/Ancient%20Mathematics/Eudoxus/Astronomy/EudoxusHomocentricSpheres.htm']]
+  },
+  {...antikytheraModel,centre:'Earth',scale:'The dials show directions. Their radii do not represent distances.',wiki:wiki('Antikythera_mechanism')},
+  {
+    ...basic,key:'ptolemy',name:'Ptolemy',date:'2nd century',centre:'Earth',wiki:wiki('Ptolemy'),options:[...bodies,'Planetary shells','Inner shells'],start:545,
+    scale:separate,scales:{8:'Shell boundaries share one scale. Markers sit at the outer edges.',9:'Inner shell boundaries share one scale. Markers sit at the outer edges.'},
+    lines:[
+      'Earth stands still. Each of the five planets rides an epicycle, a circle whose centre travels on a larger circle.',
       'The centre of the Moon’s large circle turns around Earth. The epicycle changes direction as the Moon gains on the Sun.',
       'Mercury’s large circle has a moving centre. A smaller circle carries its centre backwards once a year.',
       'The centre of Venus’s epicycle keeps pace with the mean Sun, so Venus stays near the Sun in our sky.',
       'Earth lies slightly off centre in the Sun’s circle. This makes the Sun appear to change speed along the zodiac.',
       'When Mars passes near Earth, its motion on the small circle briefly reverses its direction across the sky.',
       'Seen from the equant, the centre of Jupiter’s epicycle turns at a steady rate.',
-      'Saturn’s epicycle is the smallest relative to its main circle. Its yearly loops come from that small circle.'
+      'Saturn’s epicycle is the smallest relative to its main circle. Its yearly loops come from that small circle.',
+      'Ptolemy stacked the shells around Earth. Saturn’s outer edge lies 19,865 Earth radii away.',
+      'The shell of Mercury meets those of the Moon and Venus. Ptolemy’s figures leave a gap between Venus and the Sun.'
     ],
     text:[
       'The five planetary constructions use the radii, offsets and directions of apogee reported for the Almagest. Seen from a point called the equant, the centre of each epicycle turns uniformly. The large circle is called the deferent.',
       'Mercury adds a rotating crank. The Moon uses the second lunar theory, with a moving centre and the opposite point that determines how the epicycle turns. The Sun follows an off-centre circle.',
-      'The planetary detail views include a recent trail. The calculation uses rounded periods for most rates and holds the directions of apogee fixed. It leaves out latitude.',
-      scheme
+      'That gives six body-carrying epicycles in the longitude models, one each for the five planets and the Moon. The circles moving the centres of Mercury’s and the Moon’s deferents have a different job.',
+      'The angular rates come from the Almagest. The planetary views add a trail. The drawing leaves out latitude, daily rotation and the tables for particular dates.',
+      scheme,
+      'Planetary shells uses a different work, the Planetary Hypotheses. The rings show near and far limits in Earth radii. Each marker uses its direction from the Almagest and sits on the outer boundary. Its distance shows the outer limit. The actual distance would vary.'
     ],
-    refs:[['University of Michigan · Ptolemy’s model','https://www.early-astronomy-um.org/ancient_almagest1.php'],['Alexander Jones · Planetary parameters, table 2 (PDF)','https://archive.nyu.edu/bitstream/2451/61289/2/10.%20Jones.pdf#page=18'],['Dennis Duke · Mars in the Almagest (PDF)','https://people.sc.fsu.edu/~dduke/outer3.pdf#page=8'],jpl]
+    refs:[ancient,['Dennis Duke · Planetary mean motions (PDF)','https://www.sc.fsu.edu/~dduke/plan_mean_motions.pdf'],['University of Michigan · Ptolemy’s model','https://www.early-astronomy-um.org/ancient_almagest1.php'],['Alexander Jones · Planetary parameters, table 2 (PDF)','https://archive.nyu.edu/bitstream/2451/61289/2/10.%20Jones.pdf#page=18'],['Dennis Duke · Mars in the Almagest (PDF)','https://people.sc.fsu.edu/~dduke/outer3.pdf#page=8'],jpl]
   },
   {
-    ...basic,key:'capella',name:'Martianus Capella',date:'5th century',options:bodies,
+    ...basic,key:'capella',name:'Martianus Capella',date:'5th century',centre:'Earth',scale:spacing,wiki:wiki('Martianus_Capella'),options:bodies,
     lines:['Mercury and Venus orbit the Sun. The Sun, Moon and outer planets orbit Earth.'],
     text:[
       'In book VIII of The Marriage of Philology and Mercury, Capella places the centres of the paths of Venus and Mercury at the Sun. This drawing shows the two solar circles nested inside each other.',
@@ -45,16 +80,8 @@ const diagrams=[
     refs:[['Martianus Capella · Book VIII, §857','https://lacabalesta.it/biblioteca/MarzianoCapella/Eng/MC_Eng_08_Astronomy.html'],jpl]
   },
   {
-    key:'tusi',name:'The Ṭūsī couple',date:'13th century',options:['Show radii','Circles alone'],speed:30,span:360,start:55,angle:true,
-    lines:['A point on a small circle moves in a straight line as the circle rolls inside one twice its size.'],
-    text:[
-      'Naṣīr al-Dīn al-Ṭūsī showed how two uniform rotations can produce a back-and-forth motion. The device appears in the Mercury constructions of Ibn al-Shāṭir and Copernicus.',
-      'Relative to the arm carrying it, the small circle turns twice as fast in the opposite direction. The vertical motions cancel exactly. The dial measures the turn of the arm.'
-    ],
-    refs:[['Encyclopaedia Iranica · Al-Ṭūsī as an astronomer','https://www.iranicaonline.org/articles/tusi-nasir-al-din-mathematician-astronomer/'],['University of Virginia · The Ṭūsī couple','https://galileoandeinstein.phys.virginia.edu/more_stuff/Applets/Tusi%20Couple/tusi_couple.html']]
-  },
-  {
-    ...basic,key:'ibn',name:'Ibn al-Shāṭir',date:'14th century',options:bodies,
+    ...basic,key:'ibn',name:'Ibn al-Shāṭir',date:'14th century',centre:'Earth',wiki:wiki('Ibn_al-Shatir'),options:[...bodies,'Ṭūsī couple'],
+    flatModes:[8],speeds:{8:9},scale:separate,scales:{8:'The small circle has half the diameter of the large one.'},
     lines:[
       'Nested circles carry each body around Earth. The Moon and Sun each use two epicycles. The outer planets each use three.',
       lunar,
@@ -63,75 +90,90 @@ const diagrams=[
       'Two epicycles change both the direction and the distance of the Sun.',
       'The first two epicycles replace Ptolemy’s equant. The third produces the loop of Mars.',
       'The final arm turns once a year, in step with the mean Sun.',
-      'The two small inner circles change the speed of Saturn’s epicycle as seen from Earth.'
+      'The two small inner circles change the speed of Saturn’s epicycle as seen from Earth.',
+      'Two equal arms vary the length of Mercury’s epicycle radius. As they turn in opposite directions, the endpoint moves along a straight line.'
     ],
     text:[
       'Ibn al-Shāṭir, a timekeeper in Damascus, built a system of uniform rotations. The first two epicycles of each outer planet have radii in the ratio three to one. Venus has its own pair of radii. Mercury adds a Ṭūsī couple to change the length of its arm.',
       'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. Their combined effect varies over the lunar month. The Sun uses a different pair of epicycles.',
-      'The diagrams use published radii with illustrative starting directions, fixed apsides and rounded planetary periods. They omit the separate calculations of latitude.',
+      'An epicycle can carry the centre of the next one. Al-Ṭūsī had already used extra epicycles to replace the equant in the 13th century. The Ṭūsī couple shows how a point can move along a straight line through two rotations.',
+      'The Sun and Moon use the rates given by Roberts. The five planets use Almagest rates for comparison. The diagrams use illustrative directions of apogee with a slow drift. They leave out latitude.',
       scheme
     ],
-    refs:[['Kennedy and Roberts · The planetary theory of Ibn al-Shāṭir','https://doi.org/10.1086/348774'],comparison,['Victor Roberts · Solar and lunar theory (PDF)','https://www2.kenyon.edu/Depts/Math/Aydin/Teach/Fall21/128/PreCopernican.pdf#page=5'],linton]
+    refs:[pair,['Owen Gingerich · Islamic astronomy','https://faculty.kfupm.edu.sa/phys/alshukri/PHYS215/Islamic_astronomy.htm'],['Kennedy and Roberts · The planetary theory of Ibn al-Shāṭir','https://doi.org/10.1086/348774'],comparison,['Victor Roberts · Solar and lunar theory (PDF)','https://www2.kenyon.edu/Depts/Math/Aydin/Teach/Fall21/128/PreCopernican.pdf#page=5'],linton]
   },
   {
-    ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',options:['Whole system','Orbit ratios',...order],
+    ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',centre:'Earth',scale:spacing,scales:{1:proportions,9:'The five rings represent steps in the calculation. Only directions matter.'},wiki:wiki('Nilakantha_Somayaji'),options:['Whole system','Orbit ratios',...order,'Mars in four steps'],
     lines:[
       'All five planets follow the mean Sun, a point that circles Earth at a steady rate. Each planet has its own correction to that motion.',
       'The orbit sizes follow the distance ratios inferred from the Tantrasaṅgraha. The Moon’s circle is enlarged.',
       'The small circle changes the Moon’s direction as the line of apsides turns.',
       'Nīlakaṇṭha applied the first correction to Mercury’s own motion around the mean Sun.',
       'The first correction changes the direction of Venus from the mean Sun. The second gives its direction from Earth.',
-      'The mean Sun moves steadily. The true Sun moves around it on a small correction circle.'
+      'The mean Sun moves steadily. The true Sun moves around it on a small correction circle.',
+      'The first correction depends on Mars’s distance along its orbit from its farthest point. The line back to Earth gives its apparent direction.',
+      'Each orbit has its own correction. Jupiter’s small circle changes radius as Jupiter moves.',
+      'Saturn’s circle is centred on the mean Sun. The offset between the mean Sun and the true Sun changes during the year.',
+      'Read outwards from the mean direction of Mars. Two half corrections guide two full ones. The final spoke points to Mars.'
     ],
     text:[
       'Nīlakaṇṭha described this arrangement in his commentary on Āryabhaṭa. The Tantrasaṅgraha gives the revolution counts and the sizes of circles used to correct the motion.',
       'The small circle gives the first correction, called manda. The line from Earth to the corrected planet gives the second change in direction, called śīghra. The second step uses the changing distance from the mean Sun.',
-      'The diagram uses the two-step interpretation, with illustrative directions of apogee and initial positions. The first view compresses distances. Orbit ratios restores the planetary distance scale. The lunar ring is enlarged. Latitude and further iterations are omitted.'
-    ],refs:[revised]
+      'The whole system shows the two-step geometry. The separate Mars diagram shows the four-step method in the text for the three outer planets. The first view compresses distances. Orbit ratios restores the planetary distance scale. We omit latitude.'
+    ],refs:[['Ramasubramanian and Sriram · Tantrasaṅgraha, §§2.26–28 (PDF)','https://www.ms.uky.edu/~sohum/ma330/files/chennai_talks/Tantrasangraha%20%20-%20Ramasubramanian_Sriram%20%282011%29.pdf#page=167'],revised]
   },
   {
-    ...basic,key:'copernicus',name:'Nicolaus Copernicus',date:'1543',options:planets,
+    ...basic,key:'copernicus',name:'Nicolaus Copernicus',date:'1543',centre:'Sun',scale:spacing,scales:{1:proportions},wiki:wiki('Nicolaus_Copernicus'),options:planets,
     lines:[
       'Earth carries the Moon around the Sun. Small circles still correct the motions of the planets.',
       'The planetary circles now show the relative orbital sizes in Copernicus’s model. The Moon’s circle is enlarged.',
       'Two opposite turns vary the radius of Mercury’s path. The centre of that path also moves.',
-      'Venus travels on an epicycle whose centre follows an off-centre circle.',
-      'Earth takes a year to travel around the mean Sun. The Moon accompanies it.',
+      'The centre of Venus’s circle moves around a smaller circle twice in each Earth year.',
+      'Copernicus showed two ways to place Earth. Here two small epicycles give the same position as the moving centre in the whole system.',
       lunar,
-      'As Earth overtakes Mars, the line of sight briefly turns backwards. A small epicycle also changes the motion of Mars.'
+      'As Earth overtakes Mars, the line of sight briefly turns backwards. A small epicycle also changes the motion of Mars.',
+      'Jupiter’s small epicycle has a radius one third the distance between the centres of Jupiter’s and Earth’s large circles.',
+      'Saturn’s small epicycle turns twice for each trip round the large circle.'
     ],
     text:[
-      'In book V of On the Revolutions, Copernicus combined a displaced circle with a small epicycle. Its arm turns twice for each turn of the large circle. Mercury uses a moving centre and an additional oscillation.',
-      'The outer planets use the parameters in Linton’s table 5.1. Mercury follows the proportions published by Ragep. The Venus correction uses the comparable pair of radii from Ibn al-Shāṭir as an approximation. Earth follows a uniform circle about the mean Sun. The Moon has two epicycles.',
-      'The first view spreads the planets apart for clarity. Orbit ratios preserves the planetary proportions, with an enlarged lunar circle. The periods are rounded. The model omits the Earth’s small corrections, slow motion of the apsides and planetary latitude.'
-    ],refs:[['On the Revolutions, book V (PDF)',cop+'#page=278'],linton,comparison,['André Goddu · Relative orbital sizes (PDF)','https://bazhum.muzhp.pl/media/texts/organon/2006-tom-35/organon-r2006-t35-s43-57.pdf#page=7']]
+      'Copernicus kept epicycles. Earth’s motion explains the apparent backward loops of the outer planets. Each still needs a smaller epicycle to vary its speed. The Moon uses two epicycles.',
+      'The count depends on the book and on what counts as a circle. Copernicus revised his earlier scheme for On the Revolutions. In book III he shows how moving the centre of Earth’s orbit gives the same result as adding two epicycles. The Earth view shows this alternative.',
+      'Mercury and Venus each travel on a circle whose centre turns twice a year. Mercury also slides in and out along its radius. Two opposite rotations produce this motion.',
+      'The diagrams use the proportions and angular rates in books III to V. The periods of Mercury and the Moon are rounded. Orbit ratios restores the relative planetary distances. The lunar orbit is enlarged. The starting directions are illustrative. The diagram omits planetary latitude and the full tables for precession and slow changes of the apsides.'
+    ],refs:[['On the Revolutions, book III (PDF)',cop+'#page=190'],['On the Revolutions, book V (PDF)',cop+'#page=278'],['Aarhus University · Planetary models, tables 5.15–19 (PDF)','https://css.au.dk/fileadmin/CentreScienceStudies/2012_material/hosta002.pdf#page=76'],linton,comparison,['André Goddu · Relative orbital sizes (PDF)','https://bazhum.muzhp.pl/media/texts/organon/2006-tom-35/organon-r2006-t35-s43-57.pdf#page=7']]
   },
   {
-    ...basic,key:'tycho',name:'Tycho Brahe',date:'1588',options:['Whole system','Orbit ratios',...order],
-    lines:['The Sun carries all five planets around a stationary Earth. The circle of Mars cuts across the path of the Sun.','The planetary radii now use modern distance ratios. Earth stays at the centre.'],
+    ...basic,key:'tycho',name:'Tycho Brahe',date:'1588',centre:'Earth',scale:spacing,scales:{1:proportions},wiki:wiki('Tycho_Brahe'),options:['Whole system','Orbit ratios',...order],
+    lines:['The Sun carries five planets around a stationary Earth. The diamonds mark where the paths of Mars and the Sun cross.','The planetary radii now use modern distance ratios. Earth stays at the centre.',
+      'The Moon circles Earth once a month. The Sun takes a year to make the same journey.',
+      'Mercury orbits the Sun once in about 88 days. Its distance from the Sun stays constant in this diagram.',
+      'Venus travels around the moving Sun in about 225 days.',
+      'The Sun’s circle around Earth crosses Mars’s circle around the Sun at the two diamonds.',
+      'Mars circles the Sun. Its path cuts the Sun’s circle around Earth at the two diamonds.',
+      'Jupiter follows the Sun around Earth while taking nearly twelve years to circle the Sun.',
+      'Saturn travels around the moving Sun in just under thirty years.'],
     text:[
-      'Brahe made Earth the centre of the paths of the Moon and Sun. Mercury, Venus, Mars, Jupiter and Saturn revolve around the moving Sun. The crossing paths posed a problem for theories that put the planets on solid shells.',
+      'Brahe made Earth the centre of the paths of the Moon and Sun. Mercury, Venus, Mars, Jupiter and Saturn revolve around the moving Sun. The crossing paths posed a problem for theories that put the planets on solid shells. A crossing need not mean a collision. The bodies reach the same place at different times.',
       'The drawing follows Brahe’s 1588 diagram. It gives the arrangement of the orbits and uses modern rounded periods. The second view uses modern orbital distances. Both views omit daily rotation and separate calculations of planetary inequalities.'
     ],refs:[['Edward Worth Library · Brahe’s diagram of 1588','https://astronomy.edwardworthlibrary.ie/astronomy-and-astronomers/the-brahe-system/'],jpl,distances]
   },
   {
-    key:'kepler',name:'Kepler’s nested solids',date:'1596',options:['All five solids',...solids],
+    key:'kepler',name:'Kepler’s nested solids',date:'1596',centre:'Sun',scale:'The spheres follow the solids’ proportions. The globes mark each sphere.',wiki:wiki('Mysterium_Cosmographicum'),options:['All five solids'],
     speed:10,span:360,start:22,angle:true,
-    lines:['Kepler placed one regular solid between each pair of planetary spheres to explain the spacing of the six known planets.',
-      ...solids.map((s,i)=>'The '+s.toLowerCase()+' touches the sphere of '+shells[i]+' at its corners and that of '+shells[i+1]+' at the centre of each face.')],
+    lines:['Kepler placed one regular solid between each pair of planetary spheres to explain the spacing of the six known planets.'],
     text:[
       'In The Cosmographic Mystery, Johannes Kepler asked why there were six planets. Five convex regular solids exist, just enough to fill the gaps.',
       'This idealisation uses spheres of zero thickness. Kepler allowed thickness to account for changes in planetary distance. The planet markers identify the spheres. The animation rotates the entire construction.',
-      'The resulting proportions do not match the measured orbits.'
+      'The solids describe spacing, so they need no epicycles. The resulting proportions do not match the measured orbits.'
     ],refs:[['University of Michigan · The polyhedral hypothesis','https://www.early-astronomy-um.org/western_polyhedral.php'],['University of Oxford · The Cosmographic Mystery, 1596','https://www.cabinet.ox.ac.uk/node/242']]
   },
   {
-    ...basic,key:'ellipse',name:'Kepler’s elliptical orbits',date:'1609',options:planets,start:24,
-    lines:['A planet sweeps out equal areas in equal times. Each shaded sector on the orbit of Mars takes 60 days to cross.',
+    ...basic,key:'ellipse',name:'Kepler’s elliptical orbits',date:'1609',centre:'Sun',wiki:wiki('Astronomia_nova'),scale:spacing,scales:{1:proportions},options:planets,start:24,
+    lines:['The Sun lies at one focus of each ellipse. Planets move faster when they are nearer the Sun.',
       'The six ellipses use modern distance ratios and eccentricities. The Sun lies at a focus of every orbit.'],
     text:[
       'In New Astronomy, Kepler described elliptical orbits and the law of equal areas after studying Brahe’s observations of Mars.',
-      'Choose a planet to see two equal intervals half an orbital period apart. The sectors cover 60 days for Mars and one tenth of an orbit for the other planets.',
+      'Show arcs compares equal intervals half an orbit apart in time. A shorter arc farther from the Sun can sweep out the same area as a longer arc near the Sun. The sectors cover 60 days for Mars and one tenth of an orbit for the other planets.',
       'The diagrams apply the laws to rounded modern elements of the six planets known at the time. They show a common plane, a circular lunar orbit and illustrative starting phases.'
     ],refs:[['NASA · Kepler’s laws','https://science.nasa.gov/solar-system/orbits-and-keplers-laws/'],distances,jpl]
   }

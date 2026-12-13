@@ -80,7 +80,8 @@ test('Halley is retrograde and Wild 2 changes orbit in its 1974 Jupiter encounte
   assert.ok(nearest(at,at+2600)<2)
 })
 
-test('All minor-body meshes are scaled to one unit per half-length',async()=>{
+test('All minor-body meshes are scaled to one unit per half-length',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>new Response(data(url.split('/').at(-1).split('.')[0])))
   for(const b of minors){
     assert.ok(b.r===b.eq && b.r===b.polar && b.a>b.r && b.period>0)
     const model=['wild','hartley','tempel'].includes(b.id)

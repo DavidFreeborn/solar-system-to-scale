@@ -1,4 +1,5 @@
 import { deg, offset, origin as O, tau, tusi } from './geometry.js'
+import { mercuryPhase } from './systems.js'
 import { drawAntikythera } from './antikythera.js'
 import { models } from './models.js'
 import { sceneFor } from './systems.js'
@@ -57,19 +58,19 @@ export function draw(ctx,width,height,state) {
   const mark=(p,r,a,len,color,w=1)=>line([offset(p,r,a),offset(p,r+len,a)],color,w)
   ctx.clearRect(0,0,width,height)
   ctx.save()
-  if(key==='tusi'){
+  if(key==='ibn'&&models.find(m=>m.key==='ibn').flatModes.includes(mode)){
 
     frame(1.03)
-    const {centre,point}=tusi(t*deg)
+    const {centre,point}=tusi(mercuryPhase(t))
     ring(O,1,blue+'9f',1.3)
     ring(centre,.5,gold,1.5,gold+'0a')
     line([[-1,0],[1,0]],mint+'cc',1.5,[5,4])
-    if(!mode){
+    if(state.orbits!==false){
       ring(O,.5,silver+'55',1,'',[3,5])
       line([O,centre,point],gold,1.6)
       joint(O,'',silver);joint(centre,'Centre',gold)
     }
-    bead(point,'Point on rim',mint,6)
+    bead(point,'Mercury',mint,6)
   }else{
     const model=models.find(m=>m.key===key)
     const scene=sceneFor(state,model)

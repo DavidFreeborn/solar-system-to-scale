@@ -8,18 +8,32 @@ const trace=(ctx,x,y,r)=>{ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2)}
 
 // Test alternative anchors on large circles before suppressing a caption.
 // Body labels take precedence, followed by construction points and rings.
-export function captions(ctx,w,h,state,bodies,joints,rings){
+export function captions(ctx,w,h,state,bodies,joints,rings,detail){
   ctx.save()
   ctx.setTransform(ctx.canvas.width/w,0,0,ctx.canvas.height/h,0,0)
   ctx.clearRect(0,0,w,h)
   const compact=w<570||h<350
   const blocked=bodies.map(surround)
+  if(detail)blocked.push(detail.box)
   for(const j of joints){
     if(!inside(j,w,h))continue
     // Do not punch a dark hole through a globe when a construction point
     // is close to the body at this zoom level.
     if(bodies.some(b=>Math.hypot(j.x-b.x,j.y-b.y)<b.r+2))continue
-    trace(ctx,j.x,j.y,3.5)
+    if(j.crossing){
+      ctx.save()
+      ctx.translate(j.x,j.y)
+      ctx.rotate(Math.PI/4)
+      ctx.fillStyle='#ffe19d'
+      ctx.strokeStyle='#060b14'
+      ctx.lineWidth=2
+      ctx.fillRect(-4,-4,8,8)
+      ctx.strokeRect(-4,-4,8,8)
+      ctx.restore()
+      blocked.push(surround(j))
+      continue
+    }
+    trace(ctx,j.x,j.y,3.1)
     ctx.fillStyle='#050913'
     ctx.fill()
     ctx.strokeStyle=hue(j.color)
@@ -37,7 +51,7 @@ export function captions(ctx,w,h,state,bodies,joints,rings){
       ctx.font=(minor?'400 ':'500 ')+size+'px system-ui,sans-serif'
       const a=Math.ceil(ctx.measureText(item.name).width/2)+4,b=size*.56+4
       const central=state.key==='kepler'&&!state.mode&&!minor&&Math.hypot(item.x-w/2,item.y-h/2)<Math.min(w,h)*.097
-      const gaps=central?[49,69,89,24,0]:item.anchors?[11,24,43,65]:[0,17,37,61]
+      const gaps=central?[49,69,89,24,0]:item.anchors?[11,24,43,65]:!minor&&item.r<3?[22,39,61,81,104,0]:[0,17,37,61,86]
       for(const extra of gaps)for(const p of item.anchors||[item]){
         if(!inside(p,w,h))continue
         for(const [u,v] of directions){
@@ -48,12 +62,12 @@ export function captions(ctx,w,h,state,bodies,joints,rings){
           blocked.push(box)
           item.label=box
           const color=hue(item.color)
-          if(extra>0){
-            const angle=Math.atan2(y-p.y,x-p.x)
+          if(extra>0||u*v!==0){
+            const X=x-u*a,Y=y-v*b
+            const angle=Math.atan2(Y-p.y,X-p.x)
             const dist=(p.r||1)+1
             ctx.beginPath()
             ctx.moveTo(p.x+Math.cos(angle)*dist,p.y+Math.sin(angle)*dist)
-            const X=x-u*a,Y=y-v*b
             ctx.lineTo(X,Y)
             ctx.lineWidth=1
             ctx.strokeStyle=color+'ac'
@@ -73,9 +87,11 @@ export function captions(ctx,w,h,state,bodies,joints,rings){
         }
       }
     }
+    for(const j of joints)if(j.crossing)place(j,true)
     for(const body of bodies)place(body)
-    for(const joint of joints)place(joint,true)
-    if(state.orbits!==false)for(const ring of rings)place(ring,true)
+    for(const joint of joints)if(!joint.crossing)place(joint,true)
+    for(const ring of rings)place(ring,true)
   }
+  detail?.draw(ctx)
   ctx.restore()
 }

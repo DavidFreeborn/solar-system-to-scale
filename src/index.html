@@ -17,8 +17,8 @@
 <style id="tool-shell">@font-face{font-family:"EB Garamond";font-style:normal;font-weight:400 800;font-display:swap;src:url(assets/serif.woff2) format("woff2")}
 TOOL_SHELL
 </style>
-<link rel="stylesheet" href="solar.css?v=3">
-<script defer src="solar.js?v=3"></script>
+<link rel="stylesheet" href="solar.css?v=4">
+<script defer src="solar.js?v=4"></script>
 </head>
 <body class="tool-page">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -53,6 +53,7 @@ TOOL_SHELL
     <button id="labelToggle" aria-pressed="true" title="Show or hide names (L)">Names</button>
     <button id="pathToggle" aria-pressed="true" title="Show or hide orbits (O)">Orbits</button>
     <button id="options" title="Choose objects, names and orbits" aria-expanded="false" aria-controls="view"><svg><use href="#sliders"/></svg>Layers</button>
+    <button id="restore" aria-label="Restore default layers and lighting" title="Restore default layers and lighting"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
     <button id="natural" aria-pressed="false" title="Hide all map guides and adjust the sky to the sunlight (N)">Hide guides</button>
   </div>
   <button id="legend" hidden aria-label="Identify the points on this map"></button>
@@ -94,13 +95,17 @@ TOOL_SHELL
   <input type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" id="query">
   <div id="results"></div>
 </dialog>
-<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button class="close" aria-label="Close"></button></div>
+<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button id="defaults">Restore defaults</button><button class="close" aria-label="Close"></button></div>
   <table aria-label="Map layers">
-    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr></thead>
+    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr>
+    <tr class="allLayers"><th scope="row">All objects</th>
+    <td><label><input type="checkbox" id="allNames" aria-label="Names for all objects"></label></td>
+    <td><label><input type="checkbox" id="allOrbits" aria-label="Orbits for all objects"></label></td></tr></thead>
     <tbody id="layers"></tbody>
   </table>
   <label><input type="checkbox" checked id="highlight">Highlight the selected orbit</label>
   <h3>Small objects</h3>
+  <label><input type="checkbox" id="colours">Colour by population</label>
   <label><input type="checkbox" checked id="belts"><i class="dot main"></i>Main asteroid belt</label>
   <label><input type="checkbox" checked id="trojans"><i class="dot trojans"></i>Jupiter’s Trojans</label>
   <label><input type="checkbox" checked id="beyond"><i class="dot outer"></i>Beyond Neptune</label>
@@ -108,16 +113,16 @@ TOOL_SHELL
   <label><input type="checkbox" id="fill">Light the night side</label>
   <label><input type="checkbox" checked id="stars">Stars and Milky Way</label>
   <label for="exposure">Sky brightness<input type="range" min="-3" max="3" value="0" step=".25" id="exposure"></label>
-  <div class="layerLinks"><button id="reset">Reset</button><button class="openMethods">Model and methodology</button></div>
+  <div class="layerLinks"><button id="reset">Reset everything</button><button class="openMethods">Model and methodology</button></div>
 </dialog>
 <dialog id="key"><div class="heading"><h2>Points on the map</h2><button class="close" aria-label="Close"></button></div>
-  <p>Each coloured point marks one catalogued object. The points are enlarged so you can see where the objects gather.</p>
+  <p>Each point marks one catalogued object. Choose <b>Colour by population</b> in Layers to tell the groups apart. The points are enlarged so you can see where the objects gather.</p>
   <h3><i class="dot main"></i>Main belt</h3>
   <p>The map shows a sample of 13,991 asteroids between Mars and Jupiter. Choose the belt to find Ceres, Vesta, Pallas and other named objects.</p>
   <h3><i class="dot trojans"></i>Jupiter’s Trojans</h3>
   <p>The 1,600 Trojans shown here take about as long as Jupiter to orbit the Sun. One group travels roughly 60° ahead of Jupiter and the other 60° behind. As Jupiter moves, both groups travel with it.</p>
   <h3><i class="dot outer"></i>Beyond Neptune</h3>
-  <p>The blue points show 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
+  <p>The map includes 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
   <div class="row" id="keyLinks"></div>
 </dialog>
 <dialog id="observer"><div class="heading"><h2>Line of sight</h2><button class="close" aria-label="Close"></button></div>
@@ -134,7 +139,7 @@ TOOL_SHELL
   <div id="momentsList"></div>
 </dialog>
 <dialog id="facts"><div class="heading"><h2></h2><button class="close" aria-label="Close"></button></div>
-  <dl id="values"></dl><p id="note"></p><div class="row" id="related"></div>
+  <dl id="values"></dl><p id="note"></p><a id="wiki" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a><div class="row" id="related"></div>
   <button class="openMethods">Model and methodology</button>
 </dialog>
 <dialog id="calendar"><div class="heading"><h2>Date and time</h2><button class="close" aria-label="Close"></button></div>

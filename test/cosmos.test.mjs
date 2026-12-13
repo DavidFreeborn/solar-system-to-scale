@@ -1,7 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from 'three'
-import {createCosmos,viewpoint} from '../src/history/cosmos.js'
+import {createCosmos,viewpoint,symbolLayout} from '../src/history/cosmos.js'
+import {epicycleWindow} from '../src/history/cosmos-detail.js'
+import {elapsedTime,closestRate} from '../src/history/index.js'
+import {rates} from '../src/rates.js'
+import {models} from '../src/history/models.js'
+import {sceneFor} from '../src/history/systems.js'
 import {construction,ringPoints,vec} from '../src/history/cosmos-geometry.js'
 import {captions} from '../src/history/cosmos-labels.js'
 
@@ -64,4 +69,85 @@ test('Closely spaced labels on a phone have distinct hit areas',()=>{
     for(const {label:[x,y,u,v]} of bodies.slice(i+1))
       assert.ok(left>=u||top>=v||right<=x||bottom<=y)
   }
+})
+
+test('Projected symbols fit between the actual centres across all historical systems',()=>{
+  const camera=new T.PerspectiveCamera()
+  let count=0
+  for(const m of models){
+    if(['antikythera','tusi'].includes(m.key))continue
+    for(const [mode] of m.options.entries()){
+      if(m.flatModes?.includes(mode))continue
+      for(const [w,h] of [[360,445],[1120,550]])for(const v of [m.start,82.5,431.1,2391]){
+        const state={key:m.key,value:v,mode,azimuth:.75,tilt:.64}
+        const data=sceneFor(state,m)
+        const original=data.bodies.map(b=>b.position.slice())
+        const {project,unit}=viewpoint(camera,w,h,data,state)
+        const radii=symbolLayout(data,project,unit,w,h)
+        const markers=data.bodies.map((b,i)=>{
+          assert.deepEqual(b.position,original[i])
+          const p=project(b.position,radii.get(b))
+          if(b.name==='Saturn')p.r*=2.42
+          return p
+        }).filter(p=>p.depth>0)
+        for(const [i,a] of markers.entries())for(const b of markers.slice(i+1)){
+          const gap=Math.hypot(a.x-b.x,a.y-b.y)-a.r-b.r
+          assert.ok(gap>=-1e-6,`${m.key} mode ${mode} day ${v} gap ${gap}`)
+          count++
+        }
+      }
+    }
+  }
+  assert.ok(count>500)
+})
+
+test('A tiny epicycle has a magnified view that respects the display toggle',()=>{
+  const data={extent:5,rings:[{epicycle:true,centre:[1,0],radius:.03,owner:'Mercury'}]}
+  const {project}=viewpoint(new T.PerspectiveCamera(),820,520,data,{})
+  const state={key:'copernicus',epicycles:true}
+  const lens=epicycleWindow(data,state,820,520,project,[])
+  assert.equal(lens.owner,'Mercury')
+  assert.ok(lens.factor>5)
+  assert.equal(epicycleWindow(data,{...state,epicycles:false},820,520,project,[]),undefined)
+})
+
+test('The moving centre of Venus is magnified as part of its orbit',()=>{
+  const model=models.find(m=>m.key==='copernicus')
+  const state={key:model.key,value:model.start,mode:model.options.indexOf('Venus'),epicycles:false}
+  const data=sceneFor(state,model)
+  const {project}=viewpoint(new T.PerspectiveCamera(),390,550,data,state)
+  const lens=epicycleWindow(data,state,390,550,project,[])
+  assert.equal(lens.owner,'Venus')
+  assert.ok(lens.factor>5)
+  assert.equal(epicycleWindow(data,{...state,orbits:false},390,550,project,[]),undefined)
+})
+
+test('Each planet has a separate name in the starting historical views',()=>{
+  for(const m of models){
+    if(m.key==='antikythera')continue
+    const state={key:m.key,value:m.start,mode:0,tilt:['kepler','eudoxus'].includes(m.key) ? .38 : .27,azimuth:m.angle?m.start*Math.PI/180:0}
+    const data=sceneFor(state,m)
+    for(const [w,h] of [[320,245],[390,540],[1100,520]]){
+      const canvas={width:w,height:h}
+      const ctx=new Proxy({canvas,measureText:s=>({width:7*s.length})},{get:(target,key)=>target[key]||(()=>{})})
+      const {project,unit}=viewpoint(new T.PerspectiveCamera(),w,h,data,state)
+      const radii=symbolLayout(data,project,unit,w,h)
+      const bodies=data.bodies.map(b=>{
+        const p=project(b.position,radii.get(b))
+        if(b.name==='Saturn')p.r*=2.42
+        return {...b,...p}
+      }).sort((a,b)=>a.depth-b.depth)
+      const joints=data.joints.map(j=>({...j,...project(j.position),r:j.crossing?6:4}))
+      const lens=epicycleWindow(data,state,w,h,project,bodies)
+      captions(ctx,w,h,state,bodies,joints,[],lens)
+      for(const p of bodies)assert.ok(p.label,[m.key,p.name,w,h].join(' '))
+    }
+  }
+})
+
+test('The historical clock uses the shared speeds and tracks fractions of days',()=>{
+  for(const [value] of rates)assert.equal(closestRate(value),value)
+  assert.equal(closestRate(8*86400),10*86400)
+  assert.deepEqual(elapsedTime(15+1/86400),['Day 15','00:00:01'])
+  assert.deepEqual(elapsedTime(-.75),['Day −1','06:00:00'])
 })

@@ -72,6 +72,13 @@ def process(name):
         tri = tri[:, ::-1]
     points -= .5*(points.max(axis=0)+points.min(axis=0))
     points /= length
+    encode(name, points, tri, uv)
+    if name in MAPPED:
+        (OUTPUT/(name+'.jpg')).write_bytes((SOURCE/(name+'.jpg')).read_bytes())
+    print(name, len(tri), round(length, 4), np.ptp(points, axis=0).round(3))
+
+
+def encode(name, points, tri, uv):
     normals, ao = shade(points, tri)
     payload = pack('<IIII', len(points), len(tri), 1, 1)
     payload += delta(np.rint(points*32767), '<i2')
@@ -80,10 +87,8 @@ def process(name):
     payload += delta(np.rint(uv*30000), '<u2')
     payload += delta(tri, '<u4' if len(points) > 65535 else '<u2')
     (OUTPUT/(name+'.bin')).write_bytes(zlib.compress(payload, 9))
-    if name in MAPPED:
-        (OUTPUT/(name+'.jpg')).write_bytes((SOURCE/(name+'.jpg')).read_bytes())
-    print(name, len(tri), round(length, 4), np.ptp(points, axis=0).round(3))
 
 
-for model in sorted(MAPPED | {'halley', 'pallas', 'hygiea', 'psyche'}):
-    process(model)
+if __name__ == '__main__':
+    for model in sorted(MAPPED | {'halley', 'pallas', 'hygiea', 'psyche'}):
+        process(model)

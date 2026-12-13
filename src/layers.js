@@ -4,7 +4,7 @@ const presets={planet:'system',satellite:'satellites',probe:'probes',asteroid:'b
 export function layers(invalidate,visit){
   let natural=false,observer=false
   const quick=[el('labelToggle'),el('pathToggle')]
-  const states=[true,true]
+  const states=[true,true],all=[el('allNames'),el('allOrbits')]
   const columns=[{},{}],custom=new Set()
   const sync=()=>{
     quick.forEach((b,i)=>{
@@ -14,12 +14,29 @@ export function layers(invalidate,visit){
         c.disabled=i===1&&observer
         c.checked=c.wanted&&!natural&&states[i]&&!c.disabled
       }
+      const selected=Object.values(columns[i]).filter(c=>c.checked).length
+      all[i].disabled=i===1&&observer
+      all[i].checked=selected===Object.keys(groups).length
+      all[i].indeterminate=selected>0&&!all[i].checked
     })
+    document.getElementById('app').classList.toggle('coloured',el('colours').checked)
     el('natural').setAttribute('aria-pressed',natural)
     el('natural').textContent=natural?'Show guides':'Hide guides'
     el('natural').title=natural?'Restore map labels, paths and markers (N)':'Hide the map and adjust the sky to sunlight (N)'
     invalidate()
   }
+  el('natural').onclick=()=>setNatural(!natural)
+  all.forEach((toggle,i)=>{
+    toggle.onchange=()=>{
+      if(natural)states[1-i]=false
+      natural=false;states[i]=toggle.checked
+      for(const [key,c] of Object.entries(columns[i])){
+        custom.add(i+key)
+        c.wanted=true
+      }
+      sync()
+    }
+  })
   function setNatural(value){natural=value;sync()}
   for(const [id,title] of Object.entries(groups)){
     const row=document.createElement('tr'),th=document.createElement('th')
@@ -59,7 +76,7 @@ export function layers(invalidate,visit){
     }
   })
   const sky=['stars','exposure','fill']
-  for(const id of ['highlight','belts','trojans','beyond',...sky]){
+  for(const id of ['highlight','belts','trojans','beyond','colours',...sky]){
     el(id).oninput=()=>{
       if(id!=='stars'&&id!=='exposure')natural=false
       delete el(id).dataset.temporary
@@ -70,17 +87,20 @@ export function layers(invalidate,visit){
     const values=Object.fromEntries(Object.entries(columns[i]).map(([k,c])=>[k,c.checked]))
     return {...values,on:states[i]&&!natural,highlight:el('highlight').checked,explicit:k=>custom.has(i+k)}
   }
-  function show(i,group){
-    natural=false;states[i]=true
+  function show(i,group,force=false){
+    natural=false
+    if(force)states[i]=true
     columns[i][group].wanted=true
     sync()
   }
-  function reset(){
+  function reset(key="earth"){
     custom.clear();natural=false;states.fill(true)
     for(const k of ['highlight','stars','belts','trojans','beyond'])el(k).checked=true
+    el('colours').checked=false
     el('fill').checked=false
+    delete el('fill').dataset.temporary
     el('exposure').value='0'
-    setContext('earth')
+    setContext(key)
   }
   function setContext(key){
     for(const [i,c] of columns.entries())for(const id in c){
@@ -91,5 +111,6 @@ export function layers(invalidate,visit){
     }
     sync()
   }
+  setContext('earth')
   return {read,reset,show,setContext,setNatural,setObserver:value=>{observer=value;sync()},get natural(){return natural}}
 }

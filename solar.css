@@ -387,4 +387,58 @@ dt,#note{color:var(--soft)}
  #tools svg{display:none}
  #magnifier{top:48px;width:275px}
 }
+#app:not(.coloured) .dot{background:#c4c4c4}
+#legend svg{width:14px;height:14px}
+#view .allLayers{border-bottom:1px solid var(--edge)}
+#view .allLayers th{font:inherit;color:var(--ink)}
+#view .layerLinks button{margin:0;min-height:36px;color:var(--accent);text-decoration:none}
+#view .layerLinks button:hover{text-decoration:underline}
+#view .openMethods{margin:0;min-height:32px;font-size:13px;color:var(--soft)}
+#tools #restore{min-width:31px}
+#tools #restore svg{display:block;width:18px;height:18px}
+#tools button:is(#pathToggle,#labelToggle){color:var(--ink);padding:0 6px}
+#tools button:is(#pathToggle,#labelToggle):before{width:16px;height:16px}
+#tools{gap:10px}
+#tools button:is(#pathToggle,#labelToggle):hover{background-color:#151f2f}
+#tools button[aria-pressed=false]:is(#pathToggle,#labelToggle){color:#c4cbd3}
+#wiki{display:inline-block;min-height:36px;color:var(--accent);margin-top:8px}
+@media(max-width:900px){
+ #tools{gap:5px}
+ #tools button:is(#pathToggle,#labelToggle){padding:0}
+}
+@media(max-width:600px){
+ #tools{width:100%;justify-content:space-evenly;left:0;right:auto;padding-inline:5px}
+}
+@media(max-width:380px),(max-height:510px){
+ #tools #restore{min-width:26px}
+ #tools button:is(#pathToggle,#labelToggle):before{width:12px;height:12px}
+ #tools{gap:4px}
+}
+#view .heading{gap:7px}
+#view .heading #defaults{font-size:13px;color:var(--accent);margin-left:auto}
+#view .heading #defaults:hover{text-decoration:underline;text-underline-offset:3px}
+#view #layersTitle{font-size:25px;white-space:nowrap}
+#view .layerLinks button{font-size:13px}
+@media(max-width:379px){
+ #view #layersTitle{font-size:21px}
+ #view .heading{gap:5px}
+ #view .heading #defaults{font-size:12px}
+ #view .heading button.close{min-width:31px}
+ .layerVisit small{display:none}
+}
+#stage.close-up :is(#caption,#tools,#scale) {
+  text-shadow:0 1px 3px #000,0 0 6px #000;
+  background:rgb(4 10 18 / .67);
+  box-shadow:0 0 20px 12px rgb(4 10 18 / .67);
+}
+#stage.close-up :is(#caption,#tools) button{text-shadow:inherit}
+@media(min-width:601px) and (max-width:740px) {
+  #message{bottom:4px;right:var(--pad);left:auto;transform:none;font-size:12px!important;padding:4px 7px}
+  #tools{bottom:0}
+  #zoom{bottom:50px}
+}
+#stage #tools {
+  background-color:rgb(4 10 18 / .72);
+  box-shadow:0 0 9px 5px rgb(4 10 18 / .72);
+}
 

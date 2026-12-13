@@ -35,145 +35,142 @@
 .tool-page .tool-methodology :is(th,td) { padding:8px; border-bottom:1px solid #ddd; text-align:left; font-weight:400; vertical-align:top; }
 @media(max-width:600px) { .tool-page :is(button,select,summary) { min-height:44px; } }
 @media(prefers-reduced-motion:reduce) { .tool-page *, .tool-page *::before, .tool-page *::after { scroll-behavior:auto!important; transition:none!important; } }
-#hist{position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100%;height:100dvh;max-height:none;max-width:none;background:#050912;color:var(--ink);overflow:hidden;--hist-pad:clamp(16px,2vw,32px)}
+#hist{
+  position:fixed;inset:0;margin:0;border:0;padding:0;width:100%;height:100vh;height:100dvh;
+  max-height:none;max-width:none;background:#050912;color:var(--ink);overflow:hidden;
+  --hist-pad:clamp(16px,2vw,32px)
+}
 #hist[open],#hist .hist-content,#hist-list{display:flex;flex-direction:column}
-#hist .hist-top,#hist .hist-body,#hist-picker,#hist .hist-time,#hist .hist-tools,#hist .hist-row,#hist-scale{display:flex;align-items:center}
-#hist .hist-top{padding:0 var(--hist-pad);border-bottom:1px solid var(--edge);background:#090e17;min-height:64px;justify-content:space-between;gap:12px}
+#hist .hist-top,#hist .hist-body,#hist-picker,#hist .hist-time,#hist .hist-tools,#hist .hist-row,#hist-scale,#hist-overlays{display:flex;align-items:center}
+#hist .hist-top{
+  padding:0 var(--hist-pad);border-bottom:1px solid var(--edge);background:#090e17;
+  min-height:60px;justify-content:space-between;gap:12px
+}
 #hist-heading{font:400 27px/1 var(--tool-serif)}
 #hist-date{display:none}
 #hist-exit,#hist-notes{color:var(--soft)}
 #hist-exit:hover,#hist-notes:hover{color:var(--accent)}
 #hist .hist-body{align-items:stretch;min-height:0;flex:1}
-#hist-list{width:clamp(235px,21vw,310px);flex:none;overflow:auto;border-right:1px solid var(--edge);background:#090e17;padding:10px 0}
-#hist-list button{color:#cbd5e6;align-items:flex-start;text-align:left;flex-direction:column;gap:2px;flex:1 0 54px;max-height:84px;padding:5px var(--hist-pad);border-radius:0;border-left:3px solid transparent}
+#hist-list{width:clamp(232px,21vw,310px);flex:none;overflow:auto;border-right:1px solid var(--edge);background:#090e17;padding:8px 0}
+#hist-list button{
+  color:#cbd5e6;align-items:flex-start;text-align:left;flex-direction:column;gap:3px;
+  flex:1 0 56px;max-height:84px;padding:5px var(--hist-pad);border-radius:0;border-left:3px solid transparent
+}
 #hist-list button span{font:400 clamp(17px,1.44vw,22px)/1.05 var(--tool-serif)}
 #hist-list small,#hist .hist-date{color:var(--soft);font:12px/1.3 var(--tool-sans)}
 #hist-list button[aria-current=true]{border-color:var(--accent);color:var(--accent);background:linear-gradient(90deg,#f1d29a15,#f1d29a05)}
-#hist-list button:hover{color:var(--accent);background:#ffffff0a}
-#hist .hist-content{min-width:0;flex:1;background:radial-gradient(ellipse at center,#101a2a,#060a12 70%)}
+#hist-list button:hover{background:#ffffff0a}
+#hist .hist-content{min-width:0;min-height:0;flex:1;background:#04070c}
 #hist-picker{display:none}
-#hist-intro{text-align:center;padding:clamp(14px,2.4vh,28px) 16px 0}
-#hist-title{font:400 clamp(26px,2.8vw,46px)/1.08 var(--tool-serif);text-wrap:balance}
-#hist-caption{max-width:620px;margin:6px auto;color:#c3cede;line-height:1.42;text-wrap:balance}
-#hist .hist-stage{position:relative;flex:1;min-height:0}
+#hist-intro{text-align:center;padding:clamp(8px,1.8vh,23px) 16px 10px;text-wrap:balance}
+#hist-title{font:400 clamp(25px,2.65vw,42px)/1.08 var(--tool-serif)}
+#hist-caption{max-width:700px;margin:4px auto 0;color:#d3ddec;line-height:1.4}
+#hist-spacing{max-width:760px;margin:4px auto 0;font-size:13px;line-height:1.33;color:#e4c68e}
+#hist .hist-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+#hist-cosmos{position:absolute;inset:0;pointer-events:none}
+#hist #hist-cosmos canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #hist-canvas{position:absolute;inset:0;display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none}
 #hist-canvas:active{cursor:grabbing}
-#hist .hist-tools{justify-content:center;gap:20px;padding:6px var(--hist-pad) 16px}
+#hist-pullback{position:absolute;left:12px;bottom:8px;padding:0 12px;background:#0b1220e6;border:1px solid var(--edge);color:var(--accent)}
+#hist .hist-tools{justify-content:center;gap:15px;padding:8px var(--hist-pad) 12px}
 #hist select{background:#0b1220;color:var(--ink);border:1px solid var(--edge);padding:0 9px;width:auto;min-width:0;max-width:100%}
 #hist option{background:#101826}
-#hist #hist-view{min-height:42px}
+#hist #hist-view{min-height:42px;text-overflow:ellipsis}
 #hist-tabs{display:none}
-@media(min-width:700px) and (min-height:551px){
+@media(min-width:730px) and (min-height:551px){
   #hist-tabs:not(:empty){display:flex;border:1px solid var(--edge);border-radius:2px}
   #hist-tabs:not(:empty)+select{display:none}
-  #hist-tabs button{padding:0 12px;min-height:40px;color:var(--soft)}
+  #hist-tabs button{padding:0 10px;min-height:40px;color:var(--soft)}
   #hist-tabs button+button{border-left:1px solid var(--edge)}
   #hist-tabs button[aria-pressed=true]{background:#f1d29a15;color:var(--accent)}
   #hist-tabs button:hover{color:var(--accent)}
 }
-#hist-labels{color:var(--soft);gap:7px;flex-shrink:0}
-#hist-labels:before{content:'';width:12px;height:12px;border:1px solid #8290a2;border-radius:2px;background:transparent}
-#hist-labels[aria-pressed=true]{color:var(--accent)}
-#hist-labels[aria-pressed=true]:before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px #090e17}
+#hist-overlays{gap:16px}
+#hist-overlays button,#hist-showareas{color:var(--soft);gap:6px;flex-shrink:0;white-space:nowrap}
+#hist-overlays button:before{content:'';width:12px;height:12px;border:1px solid #8290a2;border-radius:2px}
+#hist-overlays button[aria-pressed=true],#hist-showareas:has(:checked){color:var(--accent)}
+#hist-overlays button[aria-pressed=true]:before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px #090e17}
+#hist-showareas input{width:15px;height:15px}
 #hist-scale{background:#090e16db;border:1px solid var(--edge);border-radius:2px}
 #hist-scale button{min-width:40px}
 #hist-fit{border-inline:1px solid var(--edge)}
-#hist .hist-time{padding:6px var(--hist-pad) max(6px,env(safe-area-inset-bottom));min-height:63px;gap:10px;background:#090e17;border-top:1px solid var(--edge);font-variant-numeric:tabular-nums}
-#hist-play{color:var(--accent)}
-#hist #hist-time{accent-color:var(--accent);flex:1;min-width:45px;height:40px;cursor:pointer;margin:0 8px;padding:0;background:none;border:0}
-#hist-when{white-space:nowrap;text-align:center;min-width:99px}
-#hist #hist-rate{min-width:95px}
-#hist-info{width:min(520px,95%);background:#0c1320;line-height:1.55;padding:20px 24px 26px}
+#hist .hist-time{
+  padding:5px var(--hist-pad) max(5px,env(safe-area-inset-bottom));min-height:59px;gap:8px;
+  background:#090e17;border-top:1px solid var(--edge);font-variant-numeric:tabular-nums
+}
+#hist-play,#hist-reverse[aria-pressed=true]{color:var(--accent)}
+#hist-reverse[aria-pressed=true] svg{transform:rotate(180deg)}
+#hist #hist-time{accent-color:var(--accent);flex:1;min-width:42px;height:40px;cursor:pointer;margin:0 8px;padding:0;background:none;border:0}
+#hist-when{display:grid;text-align:center;min-width:88px;line-height:1.2}
+#hist-clock{color:var(--soft);font-size:12px}
+#hist #hist-rate{min-width:134px}
+#hist-info{width:min(560px,95%);background:#0c1320;line-height:1.55;padding:20px 24px 26px}
 #hist .hist-row{justify-content:space-between;gap:12px}
 #hist-info h2{font-size:28px;line-height:1}
-#hist-info h3{margin:0;font-size:22px}
+#hist-info h3{margin:14px 0 0;font-size:22px}
 #hist-info p{color:#c9d4e3}
 #hist-info .hist-date{font-size:14px;color:var(--accent);margin:0 0 16px}
 #hist-info .hist-caveat{padding-top:14px;border-top:1px solid var(--edge);font-size:13px;color:var(--soft)}
 #hist-info a{display:block;padding:6px 0}
-@media(max-width:900px){
+@media(max-width:900px),(max-height:550px) and (orientation:landscape){
   #hist-list{display:none}
-  #hist .hist-top{min-height:52px}
-  #hist-picker{display:flex;justify-content:center;gap:8px;padding:10px 12px 0}
-  #hist #hist-model{padding:0 8px;max-width:min(390px,calc(100% - 94px));text-overflow:ellipsis}
-  #hist-intro{padding-top:12px}
-  #hist .hist-tools{padding-bottom:10px}
-  #hist-heading{position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}
+  #hist .hist-top{min-height:48px;padding-inline:14px}
+  #hist-picker{display:flex;justify-content:center;gap:6px;padding:6px 10px 0}
+  #hist #hist-model{
+    padding:0 6px;max-width:min(390px,calc(100% - 90px));text-overflow:ellipsis;
+    font:400 22px/1.1 var(--tool-serif)!important;text-align:center;background:transparent;border-color:transparent
+  }
+  #hist-intro{padding-top:0}
+  #hist-title,#hist-heading{position:absolute;clip-path:inset(50%);white-space:nowrap;width:1px;height:1px;overflow:hidden}
   #hist-date{display:block;color:var(--accent);font-size:13px;text-align:center}
+  #hist-caption{margin-top:1px}
 }
-@media(max-width:650px){
-  #hist .hist-top{padding-inline:14px}
-  #hist .hist-time{min-height:53px;padding-inline:8px;gap:2px}
-  #hist-time{margin-inline:3px!important}
-  #hist-when{font-size:13px;min-width:84px}
-  #hist #hist-rate{min-width:77px;padding-inline:4px}
-  #hist .hist-tools{gap:12px;padding-inline:12px}
-  #hist #hist-view{padding:0 4px;text-overflow:ellipsis}
-  #hist-scale button{min-width:36px}
-  #hist-caption{font-size:13px;margin-block:5px 0}
+@media(max-width:650px),(max-height:550px) and (orientation:landscape){
+  #hist-intro{padding-inline:10px;padding-bottom:7px}
+  #hist-caption{font-size:13px;line-height:1.3}
+  #hist-spacing{font-size:12px;line-height:1.25}
+  #hist .hist-time{min-height:48px;padding-inline:8px;gap:2px}
+  #hist .hist-time button{min-width:32px}
+  #hist #hist-time{margin-inline:3px}
+  #hist-when{font-size:13px;min-width:65px}
+  #hist #hist-rate{min-width:113px;padding-inline:3px;font-size:13px}
+  #hist .hist-tools{flex-wrap:wrap;gap:1px 12px;padding:6px 10px 3px}
+  #hist #hist-view{padding-inline:6px;flex:1;min-height:36px;height:36px}
+  #hist-scale button{min-width:36px;min-height:34px;height:34px}
+  #hist .hist-tools:not(:has(#hist-view[hidden])) #hist-overlays{order:5;flex-basis:100%;justify-content:center}
+  #hist-overlays button,#hist-showareas{min-height:34px;font-size:13px}
 }
-@media(max-width:455px){
+@media(max-width:450px){
   #hist-notes span{display:none}
   #hist .hist-top{display:grid;grid-template-columns:auto 1fr auto}
   #hist-exit{white-space:nowrap}
   #hist-date{margin-right:min(9vw,35px)}
 }
 @media(max-width:370px){
-  #hist .hist-tools{gap:7px;padding-inline:8px}
-  #hist-labels{gap:4px}
-  #hist-scale button{min-width:32px}
-  #hist .hist-time{padding-inline:4px}
+  #hist-picker{padding-inline:2px;gap:0}
+  #hist #hist-model{max-width:calc(100% - 82px);font-size:18px!important}
+  #hist-overlays{gap:10px}
+  #hist .hist-time{display:grid;grid-template-columns:auto auto 1fr auto auto;padding:0 5px 4px}
+  #hist #hist-time{grid-row:1;grid-column:1/-1;height:24px;min-height:24px;margin:1px 0}
+  #hist .hist-time button,#hist #hist-rate{height:34px;min-height:34px}
 }
 @media(max-height:550px) and (orientation:landscape){
-  #hist .hist-top{min-height:42px}
-  #hist .hist-content{display:grid;grid-template-columns:minmax(275px,37%) 1fr;grid-template-rows:auto 1fr auto auto}
-  #hist-picker{grid-area:1/1;align-self:start;padding:4px 5px 0;gap:0}
-  #hist-intro{grid-area:2/1;align-self:center;padding:4px 12px 0}
-  #hist-title{font-size:22px}
-  #hist-caption{font-size:13px;line-height:1.28;margin-block:3px}
+  #hist .hist-top{min-height:37px}
+  #hist .hist-content{display:grid;grid-template-columns:minmax(264px,38%) 1fr;grid-template-rows:auto 1fr auto auto}
+  #hist-picker{grid-area:1/1;align-self:start;padding:2px 5px 0;gap:0}
+  #hist-intro{grid-area:2/1;align-self:center;max-height:100%;overflow:auto;padding-block:4px}
   #hist .hist-stage{grid-area:1/2/4/3}
-  #hist .hist-tools{grid-area:3/1;gap:6px;padding:4px 6px}
-  #hist .hist-time{grid-area:4/1/5/3;min-height:42px;padding-block:1px}
+  #hist .hist-tools{grid-area:3/1;gap:0 6px;padding:3px 6px}
+  #hist-overlays{gap:10px}
+  #hist .hist-time{grid-area:4/1/5/3;min-height:40px;padding-block:1px}
   #hist-scale button{min-width:30px}
-  #hist button,#hist select,#hist #hist-view,#hist #hist-time{min-height:34px;height:34px}
-  #hist #hist-model{max-width:calc(100% - 78px)}
+  #hist button,#hist select,#hist #hist-view,#hist #hist-time{min-height:32px;height:32px}
+  #hist #hist-model{max-width:calc(100% - 78px);font-size:clamp(15px,2.15vw,18px)!important}
   #hist #hist-view{padding-inline:3px;text-overflow:ellipsis}
 }
-
-#hist-cosmos{position:absolute;inset:0;pointer-events:none}
-#hist #hist-cosmos canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-#hist-pullback{position:absolute;left:12px;bottom:8px;padding:0 12px;background:#0b1220e6;border:1px solid var(--edge);color:var(--accent)}
-#hist-orbits{color:var(--soft);gap:7px;flex-shrink:0}
-#hist-orbits:before{content:'';width:12px;height:12px;border:1px solid #8290a2;border-radius:2px}
-#hist-orbits[aria-pressed=true]{color:var(--accent)}
-#hist-orbits[aria-pressed=true]:before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px #090e17}
-#hist .hist-content{background:#04070c}
-#hist-title{font-size:clamp(25px,2.65vw,42px)}
-@media(max-width:530px), (max-height:550px) and (orientation:landscape){
- #hist .hist-tools{flex-wrap:wrap;gap:3px 14px}
- #hist #hist-view{max-width:49%}
- #hist-scale{position:static}
- #hist-scale button{height:36px}
- #hist-scale button{min-width:34px;min-height:36px}
-}
-@media(max-width:355px){
- #hist .hist-tools{column-gap:8px}
- #hist #hist-view{max-width:43%}
-}
-@media(max-width:900px){
- #hist-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
- #hist #hist-model{font:400 21px/1.1 var(--tool-serif)!important;text-align:center;background:transparent;border-color:transparent;min-width:min(75%,305px)}
- #hist-intro{padding-top:0}
- #hist-caption{margin:1px auto 7px}
-}
-@media(max-width:419px),(max-height:550px) and (orientation:landscape){
- #hist .hist-tools{display:grid;grid-template-columns:1fr auto auto;gap:4px 7px}
- #hist #hist-view{grid-column:1/-1;max-width:none;min-height:33px}
- #hist-scale{justify-self:end}
-}
 </style>
-<link rel="stylesheet" href="solar.css?v=3">
-<script defer src="solar.js?v=3"></script>
+<link rel="stylesheet" href="solar.css?v=4">
+<script defer src="solar.js?v=4"></script>
 </head>
 <body class="tool-page">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -208,6 +205,7 @@
     <button id="labelToggle" aria-pressed="true" title="Show or hide names (L)">Names</button>
     <button id="pathToggle" aria-pressed="true" title="Show or hide orbits (O)">Orbits</button>
     <button id="options" title="Choose objects, names and orbits" aria-expanded="false" aria-controls="view"><svg><use href="#sliders"/></svg>Layers</button>
+    <button id="restore" aria-label="Restore default layers and lighting" title="Restore default layers and lighting"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg></button>
     <button id="natural" aria-pressed="false" title="Hide all map guides and adjust the sky to the sunlight (N)">Hide guides</button>
   </div>
   <button id="legend" hidden aria-label="Identify the points on this map"></button>
@@ -249,13 +247,17 @@
   <input type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" id="query">
   <div id="results"></div>
 </dialog>
-<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button class="close" aria-label="Close"></button></div>
+<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button id="defaults">Restore defaults</button><button class="close" aria-label="Close"></button></div>
   <table aria-label="Map layers">
-    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr></thead>
+    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr>
+    <tr class="allLayers"><th scope="row">All objects</th>
+    <td><label><input type="checkbox" id="allNames" aria-label="Names for all objects"></label></td>
+    <td><label><input type="checkbox" id="allOrbits" aria-label="Orbits for all objects"></label></td></tr></thead>
     <tbody id="layers"></tbody>
   </table>
   <label><input type="checkbox" checked id="highlight">Highlight the selected orbit</label>
   <h3>Small objects</h3>
+  <label><input type="checkbox" id="colours">Colour by population</label>
   <label><input type="checkbox" checked id="belts"><i class="dot main"></i>Main asteroid belt</label>
   <label><input type="checkbox" checked id="trojans"><i class="dot trojans"></i>Jupiter’s Trojans</label>
   <label><input type="checkbox" checked id="beyond"><i class="dot outer"></i>Beyond Neptune</label>
@@ -263,16 +265,16 @@
   <label><input type="checkbox" id="fill">Light the night side</label>
   <label><input type="checkbox" checked id="stars">Stars and Milky Way</label>
   <label for="exposure">Sky brightness<input type="range" min="-3" max="3" value="0" step=".25" id="exposure"></label>
-  <div class="layerLinks"><button id="reset">Reset</button><button class="openMethods">Model and methodology</button></div>
+  <div class="layerLinks"><button id="reset">Reset everything</button><button class="openMethods">Model and methodology</button></div>
 </dialog>
 <dialog id="key"><div class="heading"><h2>Points on the map</h2><button class="close" aria-label="Close"></button></div>
-  <p>Each coloured point marks one catalogued object. The points are enlarged so you can see where the objects gather.</p>
+  <p>Each point marks one catalogued object. Choose <b>Colour by population</b> in Layers to tell the groups apart. The points are enlarged so you can see where the objects gather.</p>
   <h3><i class="dot main"></i>Main belt</h3>
   <p>The map shows a sample of 13,991 asteroids between Mars and Jupiter. Choose the belt to find Ceres, Vesta, Pallas and other named objects.</p>
   <h3><i class="dot trojans"></i>Jupiter’s Trojans</h3>
   <p>The 1,600 Trojans shown here take about as long as Jupiter to orbit the Sun. One group travels roughly 60° ahead of Jupiter and the other 60° behind. As Jupiter moves, both groups travel with it.</p>
   <h3><i class="dot outer"></i>Beyond Neptune</h3>
-  <p>The blue points show 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
+  <p>The map includes 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
   <div class="row" id="keyLinks"></div>
 </dialog>
 <dialog id="observer"><div class="heading"><h2>Line of sight</h2><button class="close" aria-label="Close"></button></div>
@@ -289,7 +291,7 @@
   <div id="momentsList"></div>
 </dialog>
 <dialog id="facts"><div class="heading"><h2></h2><button class="close" aria-label="Close"></button></div>
-  <dl id="values"></dl><p id="note"></p><div class="row" id="related"></div>
+  <dl id="values"></dl><p id="note"></p><a id="wiki" target="_blank" rel="noopener noreferrer">Wikipedia ↗</a><div class="row" id="related"></div>
   <button class="openMethods">Model and methodology</button>
 </dialog>
 <dialog id="calendar"><div class="heading"><h2>Date and time</h2><button class="close" aria-label="Close"></button></div>
@@ -306,13 +308,13 @@
 <h3>Exploring the model</h3>
 <p>Choose a name to follow an object. Press Escape or the × beside its name to look around from your current position. Drag to turn. Scroll or pinch to travel along your line of sight. <b>Solar System</b> brings all eight planets back into view. W and S move forwards and back, A and D move sideways, and Q and E move up and down.</p>
 <p>When following an object, use the mouse or touch screen. Drag to turn, use the wheel or pinch to zoom, and drag with two fingers or the right mouse button to pan. The centre button between + and − restores the framing. On a keyboard use the arrows, + and −, F to centre, Home for the overview and / to search.</p>
-<p><b>Names</b> and <b>Orbits</b> control the whole map. In <b>Layers</b> you can choose them separately for moons, Earth satellites, space probes, planets, asteroids and comets. Select a category name to visit it.</p>
+<p><b>Names</b> and <b>Orbits</b> control the whole map. In <b>Layers</b> you can choose them separately for moons, Earth satellites, space probes, planets, asteroids and comets. Select a category name to visit it. <b>Restore defaults</b> resets the layers and lighting while keeping your place. <b>Reset everything</b> returns to Earth at the current time. The information button beside each object’s name opens its description and a link to Wikipedia.</p>
 <p>The crescent beside a planet opens a magnified view of its main moons when they would otherwise fall together. The inset keeps the viewing direction and has its own scale bar. Choose its heading to fly there. On the main map, thin lines connect displaced names to their objects. <b>Find</b> lists every selectable body.</p>
 <p>Choose the date to set the clock or reverse time. Each view starts at a speed suited to its subject. Choosing a speed yourself keeps that rate when you change views. Space pauses or resumes motion. At high rates a body can turn many times between frames and appear to turn backwards.</p>
 <h3>Positions and time</h3>
 <p>The clock spans 1900 to 2100. The map places objects at the same instant, using Earth’s orbital plane in 2000 as a reference. A closed line shows the orbit a body would follow under its parent’s gravity alone, starting with its current position and estimated velocity. The line changes as other bodies pull on it. Open lines show the parts of spacecraft journeys covered by the data.</p>
 <p>The eight planets, Pluto and the Moon use compressed samples from <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL’s DE440s ephemeris</a>, a table of positions over time. The other moons use compact fits to <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/">JPL satellite data</a>. The paths of Pan, Atlas, Prometheus, Pandora, Janus and Epimetheus outside 1950–2050 are extrapolations. Small bodies use positions from <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a> with nominal periods from <a href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html">JPL’s Small-Body Database</a>. Perturbations can change an orbit over time, especially during a close encounter.</p>
-<p>Amber points show a sample of the main asteroid belt. Green points mark <a href="https://science.nasa.gov/mission/lucy/frequently-asked-questions/">Jupiter’s Trojans</a>. They travel in two groups, one roughly 60° ahead of Jupiter and one 60° behind. Their paths include the gravity of the Sun and all eight planets. Blue points mark bodies beyond Neptune. The main belt and outer objects follow approximate ellipses.</p>
+<p>The map shows 17,787 small bodies as pale points. Select <b>Colour by population</b> in Layers to distinguish three groups. Amber points show a sample of the main asteroid belt. Green points mark <a href="https://science.nasa.gov/mission/lucy/frequently-asked-questions/">Jupiter’s Trojans</a>. They travel in two groups, one roughly 60° ahead of Jupiter and one 60° behind. Their paths include the gravity of the Sun and all eight planets. Blue points mark bodies beyond Neptune. The main belt and outer objects follow approximate ellipses.</p>
 <p>These 17,787 <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MINOR.md">catalogue markers</a> show where objects gather. They exaggerate their sizes. The five comet models show solid nuclei. Their clouds of gas and dust and their tails change with activity and are omitted.</p>
 <p>The 17 <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MISSIONS.md">deep-space missions</a> follow segments of JPL Horizons tracks. The tracks include predictions. The ISS, Hubble and Chandra use December 2026 orbital elements from <a href="https://celestrak.org/">CelesTrak</a> for three days either side of each reference time. Selecting a spacecraft outside its available dates moves the clock to its track. Pointing and equipment are illustrative.</p>
 <h3>The view from space</h3>
@@ -320,14 +322,14 @@
 <p>Both viewing modes estimate light travel time to the camera. The sky uses 41,409 stars from <a href="assets/sky/CREDITS.txt">David Nash’s HYG catalogue</a> and <a href="https://svs.gsfc.nasa.gov/4851/">NASA’s map of faint stars</a>. The catalogue stars move with time and shift as you travel. A point of light can represent a planet too distant to show a disc. The model omits some faint stars, optical aberration and gravitational bending of light. Visibility depends on exposure, glare and your own dark adaptation.</p>
 <h3>Events and historical models</h3>
 <p><b>Events</b> opens a scene at a chosen time. Press play to follow it. Transit and eclipse times draw on NASA’s <a href="https://eclipse.gsfc.nasa.gov/transit/transit.html">transit tables</a> and <a href="https://eclipse.gsfc.nasa.gov/eclipse.html">eclipse catalogues</a>. The views do not predict local contact times.</p>
-<p><b>Models</b> opens ten historical models. In a planetary system, choose an individual body from the list to see how its motion is constructed. The planets use modern images and the same star field as the main map. Body sizes, initial alignments and many of the distances are illustrative. Each model has its own clock and sources. The Antikythera display shows the front, gears and back side by side. Turn the zodiac to move them together.</p>
+<p><b>Models</b> opens ten historical models. In a planetary system, choose an individual body from the list to see how its motion is constructed. The planets use modern images and the same star field as the main map. Body sizes, initial alignments and many of the distances are illustrative. Choose a speed as on the main map. Kepler’s nested solids turn in degrees per second. The information button gives the sources and explains which parts of each theory survive in the diagram. The Antikythera display shows the front, gears and back side by side. Turn the zodiac to move them together.</p>
 <p>The name follows the <a href="https://collection.sciencemuseumgroup.org.uk/objects/co1522/george-iis-grand-orrery">grand orreries</a> that showed the motions of planets and moons.</p>
 <h3>Surfaces and light</h3>
 <p>The model uses <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">planetary dimensions</a>, <a href="https://ssd.jpl.nasa.gov/sats/phys_par/">moon radii</a> and spacecraft reconstructions. Most moons face their planet throughout the orbit. The model simplifies tilts, small rocking motions and irregular rotation. Planetary rotation uses fixed axes and mean rates. Longitude registration is approximate.</p>
 <p>The lighting calculation estimates how much of the Sun’s disc is visible from each point on a surface. It treats intervening bodies as spheres. Saturn’s flattened globe casts a shadow across the rings. Their principal bands also shade the planet. Ring positions follow the <a href="https://pds-rings.seti.org/">Planetary Data System</a> and the <a href="https://doi.org/10.1038/nature24051">Haumea occultation study</a>. Faint rings have enhanced contrast.</p>
-<p>Lunar and Martian slopes come from laser altimetry. Pluto and Charon use mosaics from New Horizons. The Sun’s colour and glare, atmospheric glow, cloud patterns, city lights and surface colours are approximate. During a <a href="https://science.nasa.gov/solar-system/skywatching/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/">lunar eclipse</a>, the red tint represents sunlight filtered through Earth’s atmosphere. The brightness and colour are illustrative. Maps can contain seams, missing coverage, shadows and enhanced colours. Unmapped dwarf planets have plain surfaces. This selection leaves out many minor bodies, moons, spacecraft and faint rings.</p>
+<p>The Moon, Mars and Mercury have terrain based on measured heights. Choose <b>Mapped side</b> on a partially mapped world or <b>Detailed side</b> on a small body to inspect a well observed region with extra light. On Titan, <b>Surface map</b> reveals the ground beneath the haze. Pluto and Charon use mosaics from New Horizons. The Sun’s colour and glare, atmospheric glow, cloud patterns, city lights and surface colours are approximate. During a <a href="https://science.nasa.gov/solar-system/skywatching/what-you-need-to-know-about-the-march-2025-total-lunar-eclipse/">lunar eclipse</a>, the red tint represents sunlight filtered through Earth’s atmosphere. The brightness and colour are illustrative. Maps can contain seams, missing coverage, shadows and enhanced colours. Unmapped dwarf planets have plain surfaces. This selection leaves out many minor bodies, moons, spacecraft and faint rings.</p>
 <h3>Sources and credits</h3>
-<p>Maps and imagery include <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0), <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a> and mission mosaics. See the <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/SKY.md">sky model</a>, <a href="SPACE-CREDITS.txt">image and shape credits</a> and the <a href="https://github.com/DavidFreeborn/solar-system-to-scale">source code, checks and data notes</a> for details.</p></article>
+<p>Maps and imagery include <a href="https://www.solarsystemscope.com/textures/">Solar System Scope</a> (CC BY 4.0), <a href="https://github.com/nasa/NASA-3D-Resources">NASA 3D Resources</a> and mission mosaics. See the <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/SURFACES.md">object-by-object review</a>, <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/SKY.md">sky model</a>, <a href="SPACE-CREDITS.txt">image and shape credits</a> and the <a href="https://github.com/DavidFreeborn/solar-system-to-scale">source code, checks and data notes</a> for details.</p></article>
 </dialog>
 <noscript>Enable JavaScript to explore this three-dimensional model.</noscript>
 </main>

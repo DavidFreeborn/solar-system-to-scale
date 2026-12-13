@@ -1,10 +1,13 @@
 #include <common>
 #include <logdepthbuf_pars_fragment>
-varying vec3 n, p, eye;
+varying vec3 n, p, eye, localDir;
 varying vec2 coord;
 varying float cavity;
 uniform bool natural, neptune, pluto;
-uniform float relief;
+uniform float relief, mapMidtone;
+uniform bool projectMap, shadeEnabled, sampleOrigin;
+uniform mat4 shadeMatrix;
+uniform sampler2D shadeMap;
 uniform sampler2D terrain, surface, clouds, cities, rings;
 uniform vec3 light, pole, axes, tint, air;
 uniform vec4 occluder[6];
@@ -50,17 +53,16 @@ vec4 saturnRing(float r){
   if(r<74658.||r>136770.||abs(r-133590.)<162.||abs(r-136505.)<21.)return vec4(0.);
   return texture2D(rings,vec2(saturnU(r),.5));
 }
-float hash(vec3 q) {
-  q=fract(q*.1031);
-  q+=dot(q,q.yzx+33.33);
-  return fract((q.x+q.y)*q.z);
-}
-float dust(vec3 q) {
-  vec3 i=floor(q), f=fract(q);
-  f=f*f*(3.-2.*f);
-  vec3 e=vec3(0.,1.,0.);
-  return mix(mix(mix(hash(i),hash(i+e.yxx),f.x),mix(hash(i+e),hash(i+e.yyx),f.x),f.y),
-             mix(mix(hash(i+e.xxy),hash(i+e.yxy),f.x),mix(hash(i+e.xyy),hash(i+1.),f.x),f.y),f.z)-.5;
+float terrainSun(vec3 pos,float incidence){
+  vec3 q=(shadeMatrix*vec4(pos,1.)).xyz*.5+.5;
+  float bias=.00025+min(.0019,.00019/max(.02,abs(incidence)));
+  float value=0.;
+  vec2 texel=1./vec2(textureSize(shadeMap,0));
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+    float depth=texture2D(shadeMap,q.xy+vec2(float(i),float(j))*texel).r;
+    value+=step(q.z-bias,depth);
+  }
+  return value/9.;
 }
 void main(){
   #include <logdepthbuf_fragment>
@@ -74,7 +76,13 @@ void main(){
   }
   float mu=dot(N,L);
   vec2 uv=pluto?coord+vec2(.5,0.):coord;
+  if(projectMap){
+    vec3 ray=normalize(localDir);
+    uv=vec2(.5+atan(-ray.z,ray.x)/(2.*PI),.5-asin(clamp(ray.y,-1.,1.))/PI);
+  }
   vec3 base=mapped?texture2D(surface,uv).rgb:vec3(1.);
+  if(sampleOrigin&&max(base.r,max(base.g,base.b))<.002)base=vec3(.08);
+  if(titan)base=texture2D(clouds,coord).rgb;
   if(pluto){
     // Both source grids centre on 180°E. Keep USGS intensity and
     // borrow low-resolution chromaticity from the New Horizons colour map.
@@ -86,11 +94,17 @@ void main(){
     base=vec3(.309,.542,.674)*mix(1.,bands,.28);
   }
   if(partialMap)base=mix(vec3(.19,.19,.205),base,smoothstep(.0001,.002,max(base.r,max(base.g,base.b))));
+  // Centre inspection contrast on each mosaic's median. The gain
+  // stays positive even for the darkest terrain on Umbriel.
+  if(mapMidtone>0.&&fill>0.){
+    vec3 square=base*base;
+    base*=2.*square/(square+mapMidtone*mapMidtone);
+  }
   base*=tint*exposure;
-  if(titan)base=mix(vec3(.76,.384,.118),base,.12);
+  if(titan)base=mix(vec3(.76,.384,.118),base,.85);
   if(solar){
     float bright=dot(base,vec3(.299,.587,.114));
-    vec3 plasma=natural?vec3(1.,.975,.908)*(.84+.19*bright):vec3(1.6,.81,.265)*(.18+2.4*bright);
+    vec3 plasma=natural?vec3(1.,.975,.908)*(.84+.19*bright):vec3(1.32,.78,.31)*(.14+1.9*bright);
     gl_FragColor=vec4(plasma*(.4+.6*facing),1.);
   }else{
     float vis=transmission(L);
@@ -101,10 +115,8 @@ void main(){
         vis*=pow(1.-a,min(4.,1./abs(dot(pole,L))));
       }
     }
-    if(rocky&&!natural){
-      vec3 q=vec3(cos(coord.x*2.*PI)*sin(coord.y*PI),sin(coord.x*2.*PI)*sin(coord.y*PI),cos(coord.y*PI));
-      base*=max(.08,(1.-.76*cavity)*(1.+.31*dust(26.*q)+.38*dust(104.*q)+.28*dust(384.*q)));
-    }
+    if(shadeEnabled)vis*=terrainSun(p,mu);
+    if(rocky&&!natural)base*=max(.18,1.-.68*cavity);
     float day=smoothstep(-solarRadius,solarRadius,horizon)*pow(max(0.,mu),.74)*vis;
     vec3 bounce=natural?vec3(.00008):vec3(.002,.003,.005);
     vec3 glow=vec3(0.);
@@ -132,7 +144,11 @@ void main(){
     }
     vec3 color=base*(bounce+day*1.24)+glow;
     // A deliberately separate inspection light, never applied by default.
-    color+=base*fill*(.19+.74*facing)*(1.-day);
+    if(fill>0.){
+      vec3 lamp=normalize(vec3(-.51,.40,.83));
+      float lit=max(0.,dot(mat3(viewMatrix)*N,lamp));
+      color+=base*(.22+.72*lit)*(1.-day);
+    }
     gl_FragColor=vec4(color,1.);
   }
   #include <colorspace_fragment>

@@ -1,5 +1,5 @@
 import {Vector3, Matrix4, Quaternion} from 'three'
-import {planets, planetPosition} from './planets.js'
+import {planets, planetPosition, dynamicalDays} from './planets.js'
 import {moons, moonPosition, barycentricOffset} from './moons.js'
 import {craft, craftPosition} from './craft.js'
 
@@ -74,7 +74,8 @@ export function frame(b,jd) {
   }else{
     axis=pole(b.ra??0,b.dec??90)
     prime=pole((b.ra??0)+90,0)
-    prime.applyAxisAngle(axis,DEG*(((b.w0??0)+(b.wRate??0)*(jd-2451545))%360))
+    const d=b.wQuadratic?dynamicalDays(jd):jd-2451545
+    prime.applyAxisAngle(axis,DEG*(((b.w0??0)+(b.wRate??0)*d+(b.wQuadratic??0)*d*d)%360))
   }
   const z=prime.clone().cross(axis).normalize()
   return new Quaternion().setFromRotationMatrix(new Matrix4().makeBasis(prime,axis,z))

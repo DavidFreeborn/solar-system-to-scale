@@ -21,17 +21,6 @@ export function antikythera(days) {
   return {pin,axis,slot,anomaly,correction,sun,moon,illumination:(1-Math.cos(moon-sun))/2}
 }
 
-export function ptolemy(days) {
-  // Almagest IX.4, Mars. Relative to apogee. The epicycle follows the mean Sun.
-  const longitude = deg * (54 + days * sex(0,31,26,36,53,51,33))
-  const anomaly = deg * (172 + days * sex(0,27,41,40,19,20,58))
-  const equant = [12,0], centre = [6,0]
-  const reach = Math.sqrt(60**2 - (6*Math.sin(longitude))**2) - 6*Math.cos(longitude)
-  const carrier = offset(equant, reach, longitude)
-  const mars = offset(carrier,39.5,longitude + anomaly)
-  return {equant,centre,carrier,mars,longitude,anomaly}
-}
-
 export function tusi(a) {
   const centre = offset(origin,0.5,a)
   return {centre,point:offset(centre,0.5,-a)}
@@ -47,12 +36,6 @@ export function ibn(days) {
   return {carrier,second,moon,sun:longitude-twice/2}
 }
 
-// A common set of phases lets the reader compare the three maps. The spacing
-// of the planetary rings is diagrammatic except for Nilakantha's ratios.
-const periods = [87.97,224.70,686.98,4332.59,10759.2]
-const introductory = [80,year*9/12,year*2,year*12,year*30]
-const revolutions = [17937048,7022268,2296864,364180,146612]
-const ratios = [.368,.725,1/.656,1/.194,1/.106]
 const angles = [123,245,75,218,326]
 const planets = ['Mercury','Venus','Mars','Jupiter','Saturn']
 
@@ -70,43 +53,6 @@ export function planetaryDial(days) {
   })
   rings.splice(2,0,{name:'Sun',longitude:sun})
   return [{name:'Moon',longitude:moon},...rings]
-}
-
-export function system(key,days) {
-  const cop = key==='copernicus', cap = key==='capella', nila = key==='nilakantha'
-  const yearDays = nila ? 365.25868 : year
-  const sunRadius = nila ? 1 : cap ? 1.18 : .78
-  const meanSun = angle(days,yearDays)+deg*24
-  const sun = cop ? origin : offset(origin,sunRadius,meanSun)
-  const earth = cop ? offset(origin,sunRadius,meanSun + Math.PI) : origin
-  const moon = offset(earth, nila ? .09 : .17,angle(days,nila ? yearDays*4320000/57753320 : 27.32) + 2.7)
-  const list = planets.map((name,i) => {
-    const period = nila ? yearDays*4320000/revolutions[i] : (cop ? introductory : periods)[i]
-    const centre = cap && i>1 ? earth : sun
-    const radius = (nila ? ratios : cap ? [.36,.68,2.12,2.67,3.18] : [.27,.51,1.29,1.89,2.49])[i]
-    const position = offset(centre, radius, angle(days,period) + deg*angles[i])
-    return {name,centre,radius,position,period}
-  })
-  return {sun,earth,moon,list}
-}
-
-export function mercury(days) {
-  // First (manda) correction in the mean Sun's frame, before the shift to
-  // Earth's viewpoint. Choose the positive X axis as Mercury's apogee.
-  const period = 365.25868*4320000/revolutions[0]
-  const longitude = angle(days,period)+deg*angles[0], q=1/6
-  const mean = offset(origin,1,longitude)
-  const K = (q*mean[0]+Math.sqrt(1-(q*mean[1])**2))/(1-q*q)
-  const radius = q*K
-  return {mean,radius,planet:offset(mean,radius,0),period}
-}
-
-export function epicyclet(days) {
-  // De revolutionibus V.4. The chosen offset is large enough to show the geometry.
-  const centre = [.24,0], a = angle(days,year*2)
-  const carrier = offset(centre,1,a)
-  const planet = offset(carrier,.08,2*a+Math.PI)
-  return {centre,carrier,planet}
 }
 
 export function ellipse(days,e=.0934) {
