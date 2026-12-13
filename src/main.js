@@ -10,10 +10,15 @@ import {sky} from './sky/index.js'
 import {moonMap} from './moonMap.js'
 import {layers} from './layers.js'
 import {events,moments} from './events.js'
+import {programme,eventHash,frameChart,apparentField,updateShadowCentre} from './eventViews.js'
+import {eventLines} from './eventLines.js'
+import {groundPosition} from './eclipse.js'
+import {visibleFraction} from './sky/photometry.js'
 import {models,scanned,partial} from './models.js'
 const $=s=>document.querySelector(s), el=id=>document.getElementById(id)
 const stage=el('stage'),canvas=el('space'),rate=el('rate'),message=el('message')
 const cam=new Camera(),scene=new T.Scene()
+const guides=eventLines(scene)
 let renderer
 try{
   renderer=new T.WebGLRenderer({canvas,antialias:true,logarithmicDepthBuffer:true,alpha:false})
@@ -137,6 +142,11 @@ document.addEventListener('fullscreenchange',()=>{
 function resize(){
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
   renderer.setSize(stage.clientWidth,stage.clientHeight,false)
+  if(cam.chart?.eclipse){
+    const fit=(w,h)=>clamp(w/h,1,2.65)
+    const factor=fit(cam.w,cam.h)/fit(stage.clientWidth,stage.clientHeight)
+    cam.dist*=factor;cam.goal*=factor
+  }
   cam.resize(stage.clientWidth,stage.clientHeight)
   bounds();invalidate()
 }
@@ -164,6 +174,7 @@ function selectedTracks(){
   return [cam.b,cam.observer,views[cam.id]?.target,...(cam.id==='satellites'?earthSatellites:[])].filter(Boolean)
 }
 function toggle(){
+  if(!run&&event&&eventProgress()*sign>.999999)seekEvent(-sign)
   if(!run&&(jd<=first||jd>=last))sign=jd===first?1:-1
   if(!run)for(const b of selectedTracks()){
     if(b&&jd===b.end)sign=-1
@@ -172,7 +183,7 @@ function toggle(){
   run=!run;prev=performance.now();refresh()
 }
 el('toggle').onclick=toggle
-rate.onchange=()=>{speed=Number(rate.value);auto=false;invalidate()}
+rate.onchange=()=>{if(event)event.customRate=true;speed=Number(rate.value);auto=false;invalidate()}
 el('date').onclick=()=>{
   el('when').value=toDate(jd).toISOString().slice(0,19)
   open('calendar')
@@ -181,7 +192,7 @@ function setDate(value){
   jd=clamp(value,first,last);prev=performance.now()
   locate(jd);refresh();close()
   if(selectedTracks().some(b=>b.missing))go(cam.id==='satellites'?'earth':'system',true)
-  else if(event){event=null;caption();history.replaceState(null,'',cam.observer?observerHash():'#'+cam.id)}
+  else if(event){clearEvent();caption();history.replaceState(null,'',cam.observer?observerHash():'#'+cam.id)}
 }
 $('#calendar form').onsubmit=e=>{
   e.preventDefault()
@@ -190,9 +201,18 @@ $('#calendar form').onsubmit=e=>{
 }
 el('now').onclick=()=>{speed=1;sign=1;run=true;auto=false;setDate(toJD(Date.now()))}
 el('reverse').onclick=()=>{sign*=-1;refresh();close()}
-for(const [name,list] of events){
+const categories=['Eclipses','Transits','Spacecraft','Comets']
+for(const [index,[name,list]] of events.entries()){
   const h=document.createElement('h3')
   h.textContent=name;el('momentsList').append(h)
+  const tab=document.createElement('button')
+  tab.textContent=categories[index]
+  tab.onclick=()=>{
+    const panel=el('moments')
+    panel.scrollTop+=h.getBoundingClientRect().top-el('eventSections').getBoundingClientRect().bottom-5
+    el(list[0][0]).focus({preventScroll:true})
+  }
+  el('eventSections').append(tab)
   for(const row of list){
     const [key,title,date]=row
     const b=document.createElement('button'),t=document.createElement('time')
@@ -201,24 +221,98 @@ for(const [name,list] of events){
     el('momentsList').append(b)
   }
 }
-function moment(row,record=true){
-  const [key,title,date,id,from,angle,pace]=row
-  run=false;auto=false;sign=1;speed=pace||60;el('fill').checked=false
-  close();jd=toJD(Date.parse(date+'Z'));locate(jd)
-  event=title
-  if(from)observe(from,id,angle,false)
-  else {
-    go(id,true,false,true)
-    if(id==='moon'||id==='earth'){
-      const l=cam.b.pos.clone().negate().normalize().applyAxisAngle(north,-.15)
-      cam.az=Math.atan2(l.y,l.x);cam.el=.20
-      layer.setNatural(true)
+function clearEvent(){
+  if(!event)return
+  event=null
+  el('eventBar').hidden=el('eventTime').hidden=true
+  el('caption').hidden=false
+  el('app').classList.remove('event')
+  cam.chart=cam.sitePos=cam.midpoint=null
+  resize()
+}
+function moment(row,record=true,key){
+  const p=programme(row)
+  close();inset.close()
+  jd=p.time;run=false;auto=false;sign=1
+  el('fill').checked=false
+  event=p
+  el('eventName').textContent=p.title
+  el('caption').hidden=true
+  el('eventBar').hidden=el('eventTime').hidden=false
+  el('app').classList.add('event')
+  el('eventViews').replaceChildren(...p.views.map(v=>{
+    const button=document.createElement('button')
+    button.textContent=v.label
+    button.dataset.view=v.key
+    button.onclick=()=>chooseShot(v,'replace')
+    return button
+  }))
+  chooseShot(p.views.find(v=>v.key===key)||p.views[0],record?'push':'')
+}
+function chooseShot(v,record){
+  const p=event
+  const before=p.shot
+  p.shot=v;p.manualZoom=false
+  if(!before||!p.customRate)speed=v.speed||p.speed
+  const note=el('eventNote')
+  note.textContent=v.note
+  for(const b of el('eventViews').children)b.setAttribute('aria-pressed',b.dataset.view===v.key)
+  locate(jd)
+  resize()
+  if(v.from){
+    const source=byId[v.from],target=byId[v.id]
+    const angle=v.angle||apparentField(source,target)
+    observe(v.from,v.id,angle,false)
+    if(v.midpoint)cam.midpoint=byId[v.midpoint]
+    p.frameRatio=angle/apparentField(source,target,1)
+  }else{
+    go(v.id,true,false,true)
+    if(v.ids){
+      frameChart(cam,p,v)
+      for(const group of new Set(v.ids.map(id=>groupOf(byId[id])))){
+        layer.show(0,group,true);layer.show(1,group,true)
+      }
     }else{
-      layer.show(0,'comet',true);layer.show(1,'comet',true)
+      layer.setNatural(true)
+      if(v.key==='shadow'){
+        const dir=byId.earth.pos.clone().normalize().negate().applyAxisAngle(north,-.15)
+        cam.az=Math.atan2(dir.y,dir.x);cam.el=.20
+      }
     }
   }
-  if(record)history.pushState(null,'','#event/'+key)
-  caption();refresh()
+  if(record)history[record+'State'](null,'',eventHash(p,v))
+  prev=performance.now();refresh()
+}
+const eventProgress=()=>event?(jd-event.time)*86400/event.span:0
+function seekEvent(fraction){
+  if(!event)return
+  run=false;prev=performance.now()
+  jd=event.time+event.span*fraction/86400
+  refresh()
+}
+el('scrub').oninput=()=>seekEvent(Number(el('scrub').value)/10000)
+el('startEvent').onclick=()=>{sign=1;seekEvent(-1)}
+el('resetEvent').onclick=()=>{
+  sign=1;seekEvent(0);chooseShot(event.shot)
+}
+el('endEvent').onclick=()=>go(cam.id,true)
+function prepareEvent(){
+  const v=event.shot
+  if(cam.chart?.crossing)updateShadowCentre(cam.chart)
+  if(v.probe){
+    const probe=byId[v.probe],target=byId[v.id]
+    const distance=km(probe.pos.distanceTo(target.pos),6)
+    text(el('eventNote'),probe.name+' is '+distance+' from the centre of '+(target===sun?'the Sun':target.name)+'.')
+  }
+  if(v.site)cam.sitePos=groundPosition(v.site,jd)
+  if(v.trackSize&&!event.manualZoom){
+    const angle=apparentField(cam.observer,cam.b,event.frameRatio)
+    cam.lens=.5/Math.tan(angle*Math.PI/360)
+    cam.resize(cam.w,cam.h)
+  }
+  const slider=el('scrub')
+  slider.value=Math.round(eventProgress()*10000)
+  slider.setAttribute('aria-valuetext',toDate(jd).toUTCString())
 }
 function observerHash(){
   return '#look/'+cam.observer.id+'/'+cam.b.id+'/'+(2*Math.atan(.5/cam.lens)*180/Math.PI).toPrecision(6)
@@ -227,7 +321,7 @@ function observe(from,to,angle=0,record=true){
   const a=byId[from],b=byId[to]
   if(!a||!b||a===b||a.missing||b.missing)return go('earth',true,false)
   close()
-  if(record)event=null
+  if(record)clearEvent()
   const diameter=Math.asin(Math.min(1,b.r/a.pos.distanceTo(b.pos)))*360/Math.PI
   inset.close()
   cam.observe(a,b,angle||clamp(diameter*1.7,.001,100))
@@ -262,6 +356,7 @@ function showHistory(key,record=true){
   if(!historical){
     modernHash=record?location.hash:'#'+cam.id
     if(record)history.pushState(null,'','#history/'+(key||'antikythera'))
+    byId.earth.eclipseRim=0
     historical=true;held.clear()
   }
   openHistory(key,historyHost)
@@ -292,8 +387,6 @@ function caption(){
   const v=views[cam.id],b=cam.b, links=el('links')
   layer.setObserver(!!cam.observer)
   const title=cam.free?'':cam.observer?short(b):v.extent?v.name:short(b)
-  el('eventName').hidden=!event
-  el('eventName').textContent=event||''
   el('release').hidden=!!cam.free
   el('scale').title=cam.observer?'Angular width at the centre of the view':cam.free?'Scale at the current focus distance':'Scale at the distance of '+b.name
   links.dataset.id=cam.id
@@ -375,7 +468,7 @@ function go(id,instant=false,record=true,keepEvent=false){
   inset.close()
   if(!keepEvent){
     if(event||cam.observer)layer.setNatural(false)
-    event=null
+    clearEvent()
   }
   if(!Object.hasOwn(views,id))id='earth'
   if(id!=='titan')byId.titan.surfaceView=false
@@ -414,9 +507,9 @@ function route(instant=false){
     routing=true;closeHistory();routing=false
   }
   const row=type==='event'&&moments.find(r=>r[0]===key)
-  if(row)moment(row,false)
+  if(row)moment(row,false,to)
   else if(type==='look'&&Object.hasOwn(byId,key)&&Object.hasOwn(byId,to)&&key!=='sun'){
-    event=null;observe(key,to,clamp(Number(angle)||1,.0001,100),false)
+    clearEvent();observe(key,to,clamp(Number(angle)||1,.0001,100),false)
   }
   else go(type||'earth',instant,false)
 }
@@ -424,7 +517,7 @@ window.addEventListener('hashchange',()=>route())
 function free(){
   if(cam.free||!cam.origin)return
   previousView=cam.id
-  cam.detach();event=null;cam.hover=null;caption();invalidate()
+  cam.detach();clearEvent();cam.hover=null;caption();invalidate()
 }
 el('release').onclick=free
 function cycle(direction){
@@ -505,6 +598,10 @@ function pair(){
   const [a,b]=[...touches.values()]
   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
 }
+function zoomBy(factor){
+  if(event)event.manualZoom=true
+  cam.zoom(factor)
+}
 canvas.onpointerdown=e=>{
   canvas.setPointerCapture(e.pointerId)
   touches.set(e.pointerId,{x:e.clientX,y:e.clientY})
@@ -519,7 +616,7 @@ canvas.onpointermove=e=>{
   touches.set(e.pointerId,{x,y})
   if(touches.size>=2){
     const p=pair(),q=gesture.pair
-    if(q&&p.d>5&&q.d>5){cam.zoom(q.d/p.d);if(!cam.observer)cam.shift(p.x-q.x,p.y-q.y)}
+    if(q&&p.d>5&&q.d>5){zoomBy(q.d/p.d);if(!cam.observer)cam.shift(p.x-q.x,p.y-q.y)}
     gesture.pair=p
   }else{
     if(!gesture.move&&Math.hypot(x-gesture.first.x,y-gesture.first.y)<4)return
@@ -544,12 +641,12 @@ stage.addEventListener('wheel',e=>{
   if(e.ctrlKey&&!e.deltaY)return
   e.preventDefault()
   const dy=clamp(e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?500:1),-500,500)
-  cam.zoom(Math.exp(dy*(e.ctrlKey?.012:.0035)));invalidate()
+  zoomBy(Math.exp(dy*(e.ctrlKey?.012:.0035)));invalidate()
 },{passive:false})
-el('plus').onclick=()=>{cam.zoom(.5);invalidate()}
-el('minus').onclick=()=>{cam.zoom(2);invalidate()}
+el('plus').onclick=()=>{zoomBy(.5);invalidate()}
+el('minus').onclick=()=>{zoomBy(2);invalidate()}
 el('fitView').onclick=()=>{
-  if(event)moment(moments.find(r=>r[1]===event),false)
+  if(event)chooseShot(event.shot)
   else if(cam.observer)observe(cam.observer.id,cam.b.id)
   else if(cam.free)system()
   else go(cam.id)
@@ -565,7 +662,7 @@ window.addEventListener('keydown',e=>{
   }
   const actions={
     Escape:free,l:()=>el('labelToggle').click(),o:()=>el('pathToggle').click(),n:()=>el('natural').click(),
-    ' ':toggle,'/':find,Home:system,f:el('fitView').onclick,'+':()=>cam.zoom(.6),'=':()=>cam.zoom(.6),'-':()=>cam.zoom(1/.6),
+    ' ':toggle,'/':find,Home:system,f:el('fitView').onclick,'+':()=>zoomBy(.6),'=':()=>zoomBy(.6),'-':()=>zoomBy(1/.6),
     ArrowLeft:()=>cam.turn(-22,0),ArrowRight:()=>cam.turn(22,0),ArrowUp:()=>cam.turn(0,-22),ArrowDown:()=>cam.turn(0,22)
   }
   if(e.key===' '&&e.target.matches('button'))return
@@ -595,7 +692,8 @@ function legend(field){
 }
 function draw(now,elapsed){
   locate(jd)
-  if(cam.observer)lightTime(cam.observer,jd)
+  if(event)prepareEvent()
+  if(cam.observer)lightTime(cam.sitePos?{pos:cam.sitePos,host:cam.observer}:cam.observer,jd)
   if(cam.free&&held.size){
     const step=Math.min(55,elapsed)*.0007
     const axis=(a,b)=>(Number(held.has(a))-Number(held.has(b)))*step
@@ -609,15 +707,17 @@ function draw(now,elapsed){
     for(const body of all)body.screen=cam.project(body)
   }
   stage.classList.toggle('close-up',all.some(o=>o.screen.visible&&o.screen.r>Math.min(cam.h,cam.w)*.48))
-  background(origin,el('stars').checked,{jd,mode:natural?'natural':'atlas',camera:cam.camera,
+  byId.earth.eclipseRim=event?.shot.rim?clamp(1-40*visibleFraction(origin,sun,all),0,1):0
+  background(origin,el('stars').checked,{jd,corona:!!cam.sitePos,mode:natural?'natural':'atlas',camera:cam.camera,
     height:cam.h,width:cam.w,dpr:renderer.getPixelRatio(),exposure:2**Number(el('exposure').value)})
   const fill=el('fill').checked&&!natural
   universe.render(all,origin,dist,jd,fill,natural,renderer.capabilities.maxTextureSize)
-  const field=belt(cam,jd,!natural&&!cam.observer&&{
+  const field=belt(cam,jd,!event&&!natural&&!cam.observer&&{
     colour:el('colours').checked,main:el('belts').checked,trojans:el('trojans').checked,outer:el('beyond').checked
   })
   legend(field)
   orbits(cam,jd,lines.on,lines)
+  guides(cam,lines,(eventProgress()+1)/2)
   markers(cam,names.on,boxes,names)
   inset.draw(cam,jd,names.on&&names.moon,lines.on&&lines.moon)
   renderer.render(scene,cam.camera)
@@ -631,7 +731,7 @@ function draw(now,elapsed){
   else if(fill)status='Inspection light on'
   else if(jd===last||jd===first)status='Date limit reached'
   else if(selectedTracks().some(x=>jd===x.end||jd===x.start))status='End of available track'
-  else if(!cam.moving&&b.screen.r>5&&b.obscured<.001)status='In shadow'
+  else if(!event&&!cam.moving&&b.screen.r>5&&b.obscured<.001)status='In shadow'
   const v=views[id]
   if(v.target&&!cam.free)text(el('measure'),v.target.mission?dateFmt.format(toDate(v.target.start))+' – '+dateFmt.format(toDate(v.target.end)):timeSpan(v.target.period)+' per orbit')
   if(cam.free)status=''
@@ -650,6 +750,10 @@ function loop(now){
   const delta=Math.max(0,now-prev)
   if(run){
     jd=clamp(jd+sign*speed*delta/86400000,first,last)
+    if(event&&eventProgress()*sign>=1){
+      jd=event.time+sign*event.span/86400
+      run=false;refresh()
+    }
     for(const b of selectedTracks()){
       if(!available(b,jd)){jd=clamp(jd,b.start,b.end);run=false;refresh()}
     }
@@ -677,7 +781,7 @@ function meshReport(){
 }
 if(params.has('review'))window.solarReview={
   meshReport,
-  go:id=>go(id,true),setDate,view:()=>({id:cam.id,jd,auto,speed,run,sign,az:cam.az,el:cam.el,dist:cam.dist,scale:cam.scale,moving:cam.moving||dirty||!!cam.flight,
+  go:id=>go(id,true),setDate,view:()=>({id:cam.id,event:event?.key,shot:event?.shot.key,progress:eventProgress(),jd,auto,speed,run,sign,az:cam.az,el:cam.el,dist:cam.dist,scale:cam.scale,moving:cam.moving||dirty||!!cam.flight,
     detail:cam.b.model?.userData.original?true:false,pending:!!cam.b.model?.userData.pending,free:cam.free,paths:scene.children.filter(x=>x.name.startsWith('orbit-')&&x.visible).map(x=>x.name.slice(6)),origin:cam.origin?.toArray(),natural:layer.natural,observer:cam.observer?.id,historical,state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
 }
 requestAnimationFrame(loop)

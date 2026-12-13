@@ -114,6 +114,7 @@ export class Camera{
     this.camera.updateProjectionMatrix()
   }
   go(id,jd,instant=false){
+    this.chart=this.sitePos=this.midpoint=null
     if(this.free||this.observer)instant=true
     this.free=false;this.observer=null;this.hiddenHost=null;this.lens=0;this.resize(this.w,this.h)
     const view=views[id], {body:b,extent}=view
@@ -143,6 +144,7 @@ export class Camera{
   }
   detach(){
     if(this.free)return
+    this.chart=this.sitePos=this.midpoint=null
     this.flight=null
     this.free=true
     this.anchor=this.origin.clone()
@@ -153,6 +155,7 @@ export class Camera{
     this.pan.set(0,0,0)
   }
   observe(from,to,angle){
+    this.chart=this.sitePos=this.midpoint=null
     this.free=false;this.flight=null;this.observer=from
     this.b=to;this.id=to.id;this.pan.set(0,0,0)
     this.azOffset=this.elOffset=0
@@ -218,7 +221,12 @@ export class Camera{
       if(Math.abs(Math.log(this.dist/this.goal))<.0001)this.dist=this.goal
     }
     if(this.observer){
-      const d=this.observer.pos.clone().sub(this.b.pos)
+      const eye=this.sitePos||this.observer.pos
+      const d=eye.clone().sub(this.b.pos)
+      if(this.midpoint){
+        const range=d.length()
+        d.normalize().add(eye.clone().sub(this.midpoint.pos).normalize()).normalize().multiplyScalar(range)
+      }
       this.dist=this.goal=Math.max(.000001,d.length())
       this.az=Math.atan2(d.y,d.x)+this.azOffset
       this.el=clamp(Math.asin(d.z/this.dist)+this.elOffset,-1.570796,1.570796)
@@ -226,7 +234,8 @@ export class Camera{
     const ct=Math.cos(this.el)
     const dir=vector(ct*Math.cos(this.az),ct*Math.sin(this.az),Math.sin(this.el))
     if(this.free)this.anchor.addScaledVector(dir,this.dist-oldDistance)
-    this.origin=this.free?this.anchor.clone():this.observer?this.observer.pos.clone():this.b.pos.clone().add(this.pan).addScaledVector(dir,this.dist)
+    this.origin=this.free?this.anchor.clone():this.observer?(this.sitePos||this.observer.pos).clone():this.b.pos.clone().add(this.pan).addScaledVector(dir,this.dist)
+    if(this.chart)this.origin.add(this.chart.origin)
     if((this.id==='pluto-charon'||this.id==='pluto-moons')&&!this.free){
       this.centre=this.b.pos.clone().sub(vector(...barycentricOffset('pluto',jd)))
       this.origin.add(this.centre).sub(this.b.pos)
@@ -267,6 +276,7 @@ const projected=(b,cam)=>b.a*cam.focal/Math.max(byId[b.parent].screen.z,b.a*.01)
 function eligible(b,cam,layer,orbit=false){
   const view=views[cam.id],kind=groupOf(b),primary=byId[b.parent]
   if(b.missing||!layer[kind])return false
+  if(cam.chart)return cam.chart.ids.has(b.id)&&(!orbit||(!cam.chart.crossing&&!cam.chart.eclipse&&!cam.chart.probe))
   if(cam.id==='pluto-charon'&&!cam.free)return pairIds.includes(b.id)
   if(!cam.free&&(b===cam.b||view.target===b))return true
   if(cam.observer)return b!==cam.observer&&(b.screen.r>.45||major.includes(b.id)||b===sun)
@@ -343,7 +353,7 @@ export function labels(root,choose,inspect){
     for(const b of list){
       const el=items.get(b)
       const {x,y,r,visible,z}=b.screen
-      if(!on||!visible||!eligible(b,cam,layer)||cam.flight||!cam.free&&b===cam.b&&r>28||
+      if(!on||!visible||!eligible(b,cam,layer)||cam.flight||!cam.free&&!cam.chart&&b===cam.b&&r>28||
          x<1||y<1||x>cam.w-1||y>cam.h-1||
          all.some(c=>c!==b&&c.screen.visible&&c.screen.z>0&&c.screen.z<z&&c.screen.r>2&&Math.hypot(c.screen.x-x,c.screen.y-y)<c.screen.r*.96)){
         el.hidden=true;continue
@@ -353,13 +363,16 @@ export function labels(root,choose,inspect){
         b.labelWidth=el.offsetWidth
       }
       const group=moonGroups[b.id]
-      const inset=group&&layer.moon&&r<8&&!cam.observer&&group.every(m=>projected(m,cam)<9)
+      const inset=!cam.chart&&group&&layer.moon&&r<8&&!cam.observer&&group.every(m=>projected(m,cam)<9)
       const w=b.labelWidth+(inset?27:0),h=34
       const dx=r<4?0:r+4
       const priorityTarget=v.target===b||!cam.free&&b===cam.b||major.includes(b.id)||b.kind==='craft'||majorMoon.has(b.id)||b.id==='pluto'||notable.has(b.id)||b.kind==='comet'||cam.id==='belt'
       const crowded=!cam.free&&major.includes(b.id)&&b.parent==='sun'&&b.a<2*AU&&cam.dist>38*AU
       const candidates=crowded?[]:[[x+dx-11,y-h/2],[x-dx-w+11,y-h/2],[x-w/2,y+dx+6],[x-w/2,y-dx-h-6]]
       if(cam.id==='pluto-charon'&&x<cam.w/2)candidates.splice(0,2,candidates[1],candidates[0])
+      // Keep the marker anchored on the body when the name moves off the cone.
+      const sideView=cam.chart?.eclipse&&candidates.length===4
+      if(sideView)candidates.splice(0,4,candidates[3],candidates[2],candidates[0],candidates[1])
       const free=candidates.length
       if(priorityTarget){
         const preferred=crowded?({venus:-1,mercury:1,earth:1,mars:-1})[b.id]:x<cam.w/2?-1:1
@@ -395,7 +408,8 @@ export function labels(root,choose,inspect){
           btn.style.transform='translate('+(reverse?left:right-27)+'px,'+top+'px)'
         }
         el.style.transform='translate('+(left+(reverse?27:0)).toFixed(2)+'px,'+top.toFixed(2)+'px)'
-        el.className='target pos'+i+(led?' leader':r>4?' resolved':'')+((!cam.free&&b===cam.b||b===v.target)&&cam.id!=='pluto-charon'?' selected':'')
+        const anchor=sideView&&i<4?[3,2,0,1][i]:i
+        el.className='target pos'+anchor+(led?' leader':r>4?' resolved':'')+((!cam.free&&b===cam.b||b===v.target)&&cam.id!=='pluto-charon'?' selected':'')
         el.style.setProperty('--color',({sun:'#ffe1a1',mars:'#f3a48d',earth:'#91dcff',jupiter:'#ecd1b1',neptune:'#9dbbff',uranus:'#9df1ff',saturn:'#ffdb91'})[b.id]||'#dedede')
         el.hidden=false
         occupied.push({left,right,top,bottom})

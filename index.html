@@ -169,8 +169,8 @@
   #hist #hist-view{padding-inline:3px;text-overflow:ellipsis}
 }
 </style>
-<link rel="stylesheet" href="solar.css?v=4">
-<script defer src="solar.js?v=4"></script>
+<link rel="stylesheet" href="solar.css?v=5">
+<script defer src="solar.js?v=5"></script>
 </head>
 <body class="tool-page">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -198,6 +198,11 @@
     <button id="fullscreen" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
   </div>
 </header>
+<section id="eventBar" aria-labelledby="eventName" hidden>
+  <div id="eventText"><h2 id="eventName"></h2><p id="eventNote" aria-live="polite"></p></div>
+  <div id="eventViews" role="group" aria-label="Event viewpoints"></div>
+  <button id="endEvent" aria-label="Leave event" title="Leave event"><svg><use href="#close"/></svg></button>
+</section>
 <section id="stage" aria-label="Interactive three-dimensional model">
   <canvas id="space" tabindex="0" aria-label="Rotate with the arrow keys, zoom with plus and minus, or press slash to find an object." aria-describedby="reading"></canvas>
   <div id="labels"></div>
@@ -218,7 +223,6 @@
     <div class="name"><h2 id="title" aria-live="polite"></h2><button id="details" aria-label="Object details" title="Object details"><svg><use href="#info"/></svg></button><button id="release" title="Look around freely (Esc)" aria-label="Deselect and look around"><svg><use href="#close"/></svg></button></div>
     <div id="measure"></div>
     <div id="links"></div>
-    <div id="eventName" hidden></div>
   </div>
   <div id="zoom">
     <button id="plus" title="Zoom in (+)" aria-label="Zoom in">+</button>
@@ -230,6 +234,11 @@
   <button id="message" aria-live="polite" disabled>Loading the Solar System…</button>
   <p id="reading" class="sr"></p>
 </section>
+<div id="eventTime" hidden>
+  <button id="startEvent" title="Go to the beginning" aria-label="Go to the beginning"><svg viewBox="0 0 24 24"><path d="M5 6v12M18 6 9 12l9 6z"/></svg></button>
+  <div><input type="range" id="scrub" min="-10000" max="10000" value="0" aria-label="Time within the event"></div>
+  <button id="resetEvent" title="Return to the featured time and frame the view"><svg viewBox="0 0 24 24"><path d="M3 11a9 9 0 1 1 3 7M3 5v6h6"/></svg>Reset time</button>
+</div>
 <footer>
   <div id="switch">
     <button id="prev" aria-label="Previous object" title="Previous object"><svg><use href="#chevron"/></svg></button>
@@ -288,6 +297,7 @@
   </form>
 </dialog>
 <dialog id="moments"><div class="heading"><h2>Astronomical events</h2><button class="close" aria-label="Close"></button></div>
+  <nav id="eventSections" aria-label="Event categories"></nav>
   <div id="momentsList"></div>
 </dialog>
 <dialog id="facts"><div class="heading"><h2></h2><button class="close" aria-label="Close"></button></div>
@@ -321,8 +331,12 @@
 <p><b>Hide guides</b> removes names, lines and coloured markers. The sky dims in sunlight. <b>Look from…</b> lets you see one object from another. The camera sits at the centre of the first object, with its own globe hidden. You can change the angle of view like a telescope. The scale bar then measures an angle.</p>
 <p>Both viewing modes estimate light travel time to the camera. The sky uses 41,409 stars from <a href="assets/sky/CREDITS.txt">David Nash’s HYG catalogue</a> and <a href="https://svs.gsfc.nasa.gov/4851/">NASA’s map of faint stars</a>. The catalogue stars move with time and shift as you travel. A point of light can represent a planet too distant to show a disc. The model omits some faint stars, optical aberration and gravitational bending of light. Visibility depends on exposure, glare and your own dark adaptation.</p>
 <h3>Events and historical models</h3>
-<p><b>Events</b> opens a scene at a chosen time. Press play to follow it. Transit and eclipse times draw on NASA’s <a href="https://eclipse.gsfc.nasa.gov/transit/transit.html">transit tables</a> and <a href="https://eclipse.gsfc.nasa.gov/eclipse.html">eclipse catalogues</a>. The views do not predict local contact times.</p>
-<p><b>Models</b> opens ten historical models. In a planetary system, choose an individual body from the list to see how its motion is constructed. The planets use modern images and the same star field as the main map. Body sizes, initial alignments and many of the distances are illustrative. Choose a speed as on the main map. Kepler’s nested solids turn in degrees per second. The information button gives the sources and explains which parts of each theory survive in the diagram. The Antikythera display shows the front, gears and back side by side. Turn the zodiac to move them together.</p>
+<p>Choose an event and switch viewpoints at the same instant. Drag the timeline or press play. <b>Reset time</b> returns to the featured moment. You can share a viewpoint by copying its address.</p>
+<p>For a solar eclipse, <b>From Earth</b> puts you at a fixed spot in the Moon’s shadow. The coordinates give the <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/ECLIPSES.md">observing site</a>. For a lunar eclipse, <b>From the Moon</b> shows Earth blocking the Sun. The corona and the red atmospheric rim illustrate the effects of the eclipse. Their brightness and structure are approximate.</p>
+<p>In <b>Side view</b>, gold lines mark the limits of full shadow, called the umbra. Blue lines mark the outer edge of partial shade, called the penumbra. <b>Moon’s path</b> shows a cross-section through the shadow at the distance of the Moon.</p>
+<p>The spacecraft views aim a virtual telescope from the probe. It adjusts the field of view to follow the target until you zoom. <b>Flight path</b> traces the spacecraft’s motion relative to the body it visits. The bright section shows where it has been.</p>
+<p>Transit and eclipse times draw on NASA’s <a href="https://eclipse.gsfc.nasa.gov/transit/transit.html">transit tables</a> and <a href="https://eclipse.gsfc.nasa.gov/eclipse.html">eclipse catalogues</a>. The views do not predict local contact times.</p>
+<p><b>Models</b> opens ten historical models. In a planetary system, choose an individual body from the list to see how its motion is constructed. The planets use modern images and the same star field as the main map. Body sizes, initial alignments and many of the distances are illustrative. Choose a speed as on the main map. Kepler’s Platonic solids turn in degrees per second. In Earth-centred models, gold traces the Sun’s orbit. In Nīlakaṇṭha’s model, the blue diamond marks the mean Sun. It circles Earth and carries the five planetary circles with it. Select the inset for a closer look. The information button gives the sources and assumptions. The Antikythera display shows the front, gears and back side by side. Turn the zodiac to move them together.</p>
 <p>The name follows the <a href="https://collection.sciencemuseumgroup.org.uk/objects/co1522/george-iis-grand-orrery">grand orreries</a> that showed the motions of planets and moons.</p>
 <h3>Surfaces and light</h3>
 <p>The model uses <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">planetary dimensions</a>, <a href="https://ssd.jpl.nasa.gov/sats/phys_par/">moon radii</a> and spacecraft reconstructions. Most moons face their planet throughout the orbit. The model simplifies tilts, small rocking motions and irregular rotation. Planetary rotation uses fixed axes and mean rates. Longitude registration is approximate.</p>

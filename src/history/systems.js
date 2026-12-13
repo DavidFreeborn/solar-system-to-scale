@@ -7,6 +7,8 @@ export const solarOrder=['Mercury','Venus','Earth','Moon','Mars','Jupiter','Satu
 export const palette={Earth:'#88cdff',Moon:'#dce6fa',Sun:'#ffd180',Mercury:'#c9b6a9',
   Venus:'#ffe2af',Mars:'#ff8d6b',Jupiter:'#eaac85',Saturn:'#daca9e'}
 const sky='#9ccdfa',gold='#f4ce8f',mint='#8ee0cc'
+const solarStroke={solar:true,name:'Sun’s orbit',color:'#ffbc53',width:2.35,opacity:.98}
+const meanStroke={solar:true,mean:true,color:'#73e4ff',width:1.8,opacity:1,dashed:true}
 const {cos,sin,hypot,atan2,sqrt,PI}=Math
 const period=[87.97,224.70,686.98,4332.59,10759.2]
 const start=[147,246,169,213,320]
@@ -117,23 +119,52 @@ function moonSystem(s,key,t,earth,R){
   m.frame(earth,R*1.33)
 }
 
+// In these two geometries the mean Sun is a point on a circle centred
+// on Earth. Its uniform longitude is L. The actual solar position follows
+// from that point, not from an independently chosen oval or circle.
+export function indianSun(L,R=1){
+  const a=78*deg,k=3/80,d=L-a
+  const K=(k*cos(d)+sqrt(1-(k*sin(d))**2))/(1-k*k)
+  const mean=offset(O,R,L)
+  return {mean,sun:offset(mean,R*k*K,a),K}
+}
+
+export function ibnSun(L,R,a){
+  const mean=offset(O,R,L)
+  const second=offset(mean,R*(4+37/60)/60,a)
+  return {mean,second,sun:offset(second,R*2.5/60,2*L-a)}
+}
+
+function solarComparison(s,R,L,at){
+  const current=at(L)
+  // Display the path at the current apsidal angle, just as for a
+  // deferent. Include the very point used to locate the globe.
+  const points=sample(512,u=>u===.5?current.sun:at(L+tau*(u-.5)).sun)
+  points[points.length-1]=points[0]
+  const path={owner:'Sun',points,...solarStroke,name:'True Sun’s orbit'}
+  const circle={owner:'Sun',centre:O,radius:R,...meanStroke,name:s.detail==='Sun'?'Mean Sun’s orbit':''}
+  s.paths.push(path)
+  s.rings.push(circle)
+  const marker={owner:'Sun',position:current.mean,name:'Mean Sun',color:meanStroke.color,meanSun:true}
+  s.joints.push(marker)
+  s.solarComparison={circle,path,marker}
+  return current
+}
+
 function classical(s,key,t){
   s.group('Earth').body(O)
   moonSystem(s,key,t,O,belts.Moon)
   const sol=s.group('Sun'), R=belts.Sun, a=(key==='ibn'?79.2+t/21900:65.5)*deg, l=key==='ibn'?islamicSun(t):sunAngle(t)
   if(key==='ibn'){
-    const carrier=offset(O,R,l)
-    const b=offset(carrier,R*(4+37/60)/60,a)
-    const sun=offset(b,R*2.5/60,2*l-a)
-    sol.ring(O,R,'Deferent')
+    const {mean:carrier,second:b,sun}=solarComparison(s,R,l,angle=>ibnSun(angle,R,a))
     sol.arm(O,carrier)
     sol.arm(carrier,b,'First epicycle')
     sol.arm(b,sun,'Second epicycle')
     sol.body(sun)
   }else{
     const centre=offset(O,R/24,a)
-    sol.ring(centre,R,'Solar circle')
-    sol.joint(centre,'Centre')
+    sol.ring(centre,R,'Sun’s orbit')
+    sol.joint(centre,'Orbit centre')
     sol.body(offset(centre,R,l))
   }
   sol.frame(O,R*1.23)
@@ -189,7 +220,8 @@ function nested(s,t,inner){
     if(hi>outer)continue
     for(const r of [lo,hi])if(!edges.has(r)){
       edges.add(r)
-      s.rings.push({centre:O,owner:name,radius:r/outer*4.8,color:palette[name]+'aa',dashed:r===lo})
+      s.rings.push({centre:O,owner:name,radius:r/outer*4.8,color:palette[name]+'aa',dashed:r===lo,
+        ...(name==='Sun'?{...solarStroke,name:r===hi?'Sun’s shell':''}:{})})
     }
     s.group(name).body(offset(O,hi/outer*4.8,direction(positions[name])))
   }
@@ -236,6 +268,11 @@ export function indian(t,i){
 function corrections(s,t){
   const group=s.group('Mars')
   const {steps}=indian(t,2)
+  // The tabular figure shows directions only. The Sun contributes
+  // its mean longitude to the second and fourth corrections.
+  const solarAngle=offset(O,3.81,advance(t,year,161))
+  s.paths.push({owner:'Sun',points:[O,solarAngle],dashed:true,color:meanStroke.color})
+  s.joints.push({owner:'Sun',position:solarAngle,meanSun:true,name:'Mean Sun',color:meanStroke.color})
   const labels=['Mean Mars','Half manda','Half śīghra','Full manda','Mars']
   const colors=['#d2dfec',gold,sky,gold,sky]
   s.extent=s.baseExtent=4
@@ -287,7 +324,8 @@ function relative(s,key,t,exact){
   const R=exact?1:cap?1.48:1.28
   const orbit=cop?annual(t,R):null
   const L=cop?orbit.L:advance(t,nila?year:365.25,161)
-  const meanSun=cop?orbit.centre:offset(O,R,L)
+  const correctedSun=nila?solarComparison(s,R,L,angle=>indianSun(angle,R)):null
+  const meanSun=cop?orbit.centre:nila?correctedSun.mean:offset(O,R,L)
   const earth=cop?orbit.earth:O
   const earthGroup=s.group('Earth'),sol=s.group('Sun')
   earthGroup.body(earth)
@@ -299,14 +337,12 @@ function relative(s,key,t,exact){
     central.arm(orbit.pivot,earth,'Second epicycle')
     central.joint(meanSun,'Annual centre',gold)
     central.line([O,meanSun,earth],true,sky)
-  }else central.ring(cop?meanSun:O,R,cop?'Earth’s orbit':'Solar circle')
+  }else if(!nila)central.ring(cop?meanSun:O,R,cop?'Earth’s orbit':'Sun’s orbit')
   if(nila){
-    const k=3/80, d=L-78*deg
-    const K=(k*cos(d)+sqrt(1-(k*sin(d))**2))/(1-k*k)
-    const sun=offset(meanSun,k*K*R,78*deg)
-    sol.arm(meanSun,sun,'Solar correction')
-    sol.joint(meanSun,'Mean Sun',gold)
-    sol.body(sun)
+    // The short displacement is always parallel to the apsidal line.
+    // A circle here would suggest the true Sun revolved about the mean.
+    s.paths.push({owner:'Sun',points:[meanSun,correctedSun.sun],color:'#effcff',width:1.4})
+    sol.body(correctedSun.sun)
   }else sol.body(cop?O:meanSun)
   central.frame(O,1.33*R)
   if(cop)moonSystem(s,key,t,earth,.18)
@@ -342,7 +378,6 @@ function relative(s,key,t,exact){
       g.arm(point,position,'Manda correction')
       if(g.selected){
         g.line([O,meanSun,position,O],true,sky)
-        g.joint(meanSun,'Mean Sun',gold)
         g.joint(point,'Mean position')
       }
     }else if(cop&&i===0){
@@ -390,7 +425,6 @@ function relative(s,key,t,exact){
   })
   if(key==='tycho'&&(!s.detail||['Mars','Sun'].includes(s.detail))){
     const r=exact?1.5237:display[2]
-    if(s.detail==='Mars')s.rings.push({owner:'Sun',centre:O,radius:R,color:palette.Sun+'d0',name:'Sun’s path'})
     if(s.detail==='Sun'){
       s.rings.push({owner:'Mars',centre:meanSun,radius:r,color:palette.Mars+'d0',name:'Mars’s path'})
     }
@@ -453,6 +487,23 @@ function solids(s){
   }
 }
 
+// Keep the moving centre, Earth and the complete annual solar path in
+// frame when inspecting a planet. The minimal enclosing disc of the two
+// padded circles avoids pulling back farther than the geometry requires.
+function includeSolarOrbit(s){
+  if(!s.detail||!s.solarExtent)return
+  const solar=s.solarExtent,planet=s.extent,d=dist(s.centre)
+  if(planet>=solar+d)return
+  if(solar>=planet+d){
+    s.centre=O
+    s.extent=solar
+  }else{
+    s.extent=(d+solar+planet)/2
+    s.centre=resize(s.centre,(s.extent-solar)/d)
+  }
+  s.baseExtent=s.extent
+}
+
 export function sceneFor(state,model){
   const {key,value:t,mode}=state
   const choice=model.options[mode]
@@ -464,13 +515,18 @@ export function sceneFor(state,model){
     const color=palette[name],selected=name===detail,show=!detail||selected
     return {
       selected,
-      frame(centre,radius){if(selected){s.centre=centre;s.extent=radius;s.baseExtent=Math.min(extent,radius*1.4)}},
-      body(position,size){if(show||(key==='tycho'&&detail==='Sun'&&name==='Mars')||name==='Earth'||name==='Sun'||(name==='Moon'&&detail==='Earth'))s.bodies.push({name,position,color,size})},
+      frame(centre,radius){
+        if(name==='Sun')s.solarExtent=radius
+        if(selected){s.centre=centre;s.extent=radius;s.baseExtent=Math.min(extent,radius*1.4)}
+      },
+      body(position,size){if(show||(key==='tycho'&&detail==='Sun'&&name==='Mars')||name==='Earth'||name==='Sun'||(name==='Moon'&&detail==='Earth'))s.bodies.push({name,position,color,size,caption:name==='Sun'&&s.solarComparison?'True Sun':name})},
       ring(centre,radius,title,dashed=false){
-        if(show)s.rings.push({owner:name,centre,radius,color:color+'ad',name:selected?title:'',dashed})
+        if(name==='Sun')s.rings.push({owner:name,centre,radius,...solarStroke})
+        else if(show)s.rings.push({owner:name,centre,radius,color:color+'ad',name:selected?title:'',dashed})
       },
       line(points,dashed=false,c=color,fill){
-        if(show)s.paths.push({owner:name,points,color:c,dashed,fill})
+        if(name==='Sun'&&key==='eudoxus'&&!dashed)s.paths.push({owner:name,points,...solarStroke})
+        else if(show)s.paths.push({owner:name,points,color:c,dashed,fill})
       },
       joint(position,title,c=color){
         if(selected)s.joints.push({owner:name,position,color:c,name:title})
@@ -481,7 +537,7 @@ export function sceneFor(state,model){
         if(title)s.rings.push({owner:name,epicycle,movingCentre:title==='Moving centre',centre:from,radius:dist(from,to),color:selected?gold:color,name:selected?title:'',dashed:false})
         if(title||selected){
           s.paths.push({owner:name,epicycle,movingCentre:title==='Moving centre',points:[from,to],color:title?gold:color+'a0',dashed:!title})
-          if(title)s.joints.push({owner:name,epicycle,position:from,color,name:''})
+          if(title&&from!==s.solarComparison?.marker.position)s.joints.push({owner:name,epicycle,position:from,color,name:''})
         }
       }
     }
@@ -493,6 +549,7 @@ export function sceneFor(state,model){
   else if(key==='kepler')solids(s)
   else if(key==='ellipse')ellipses(s,t)
   else relative(s,key,t,actual)
+  includeSolarOrbit(s)
   if(state.focus){
     const target=s.bodies.find(b=>b.name===state.focus)
     if(target){

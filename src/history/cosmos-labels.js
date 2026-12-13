@@ -17,6 +17,27 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
   if(detail)blocked.push(detail.box)
   for(const j of joints){
     if(!inside(j,w,h))continue
+    if(j.meanSun){
+      const sun=bodies.find(p=>p.name==='Sun')
+      const gap=sun?Math.hypot(sun.x-j.x,sun.y-j.y):20
+      const r=Math.min(5,Math.max(3.3,gap*.36))
+      ctx.beginPath()
+      ctx.moveTo(j.x,j.y-r)
+      ctx.lineTo(j.x+r,j.y)
+      ctx.lineTo(j.x,j.y+r)
+      ctx.lineTo(j.x-r,j.y)
+      ctx.closePath()
+      ctx.fillStyle='#040a13'
+      ctx.fill()
+      ctx.lineWidth=3.2
+      ctx.strokeStyle='#06111a'
+      ctx.stroke()
+      ctx.lineWidth=1.65
+      ctx.strokeStyle=j.color
+      ctx.stroke()
+      blocked.push(surround(j))
+      continue
+    }
     // Do not punch a dark hole through a globe when a construction point
     // is close to the body at this zoom level.
     if(bodies.some(b=>Math.hypot(j.x-b.x,j.y-b.y)<b.r+2))continue
@@ -47,12 +68,20 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
     ctx.lineJoin='round'
     function place(item,minor=false){
       if(!item.name)return
+      const title=item.caption||item.name
       const size=(compact?12:14)-(minor?1:0)
       ctx.font=(minor?'400 ':'500 ')+size+'px system-ui,sans-serif'
-      const a=Math.ceil(ctx.measureText(item.name).width/2)+4,b=size*.56+4
+      const a=Math.ceil(ctx.measureText(title).width/2)+4,b=size*.56+4
       const central=state.key==='kepler'&&!state.mode&&!minor&&Math.hypot(item.x-w/2,item.y-h/2)<Math.min(w,h)*.097
-      const gaps=central?[49,69,89,24,0]:item.anchors?[11,24,43,65]:!minor&&item.r<3?[22,39,61,81,104,0]:[0,17,37,61,86]
-      for(const extra of gaps)for(const p of item.anchors||[item]){
+      const gaps=item.solar?[10,22,40,60,80,97,111,132]:item.meanSun?[13,29,46,66,90,115]:central?[49,69,89,24,0]:item.anchors?[11,24,43,65]:!minor&&item.r<3?[22,39,61,81,104,0]:[0,17,37,61,86]
+      let choices=item.anchors||[item]
+      if(item.anchors){
+        const clear=choices.filter(p=>inside(p,w,h)&&!blocked.some(o=>intersects(o,surround({...p,r:1}))))
+        // In Brahe’s distance view on small screens the entire solar
+        // circle can fall within the padded boxes of the inner planets.
+        if(clear.length||!item.solar)choices=clear
+      }
+      for(const extra of gaps)for(const p of choices){
         if(!inside(p,w,h))continue
         for(const [u,v] of directions){
           const r=(p.r||1)+5+extra
@@ -80,9 +109,9 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
           }
           ctx.strokeStyle='#04070def'
           ctx.lineWidth=4
-          ctx.strokeText(item.name,x,y)
+          ctx.strokeText(title,x,y)
           ctx.fillStyle=color
-          ctx.fillText(item.name,x,y)
+          ctx.fillText(title,x,y)
           return
         }
       }

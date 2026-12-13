@@ -64,7 +64,7 @@ export function eudoxus(scene,days,daily){
   }
   for(const name of ['Sun','Moon']){
     const moon=name==='Moon',g=scene.group(name)
-    if(scene.detail&&!g.selected)continue
+    if(moon&&scene.detail&&!g.selected)continue
     // Dreyer reconstructs a slow motion of the node and a faster
     // revolution in an inclined plane. The solar tilt and slow rate
     // below are illustrative because neither is securely preserved.

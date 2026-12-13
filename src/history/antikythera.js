@@ -169,7 +169,69 @@ function draught(ctx){
   return {ctx,path,disc,ring,shade,label,rivet,plate,arm,gear}
 }
 
-function dial(p,r,m,labels){
+// Keep the previous frame's offset from each bead. Picking the shortest
+// leader afresh on every frame made mirror-image answers swap places even
+// when the angle had hardly changed. A scrub to another date starts afresh.
+const placements=new WeakMap()
+
+export function dialNames(ctx,r,m,zoom,previous){
+  const sz=clamp(r*.063,10/Math.min(zoom,1.6),16)
+  ctx.font=sz+'px system-ui,sans-serif'
+  const markers=m.rings.map(({name,longitude:a},i)=>{
+    const [x,y]=polar(r*(i===0?.187:i===3?.46:.142+.091*(i+.5)),a)
+    const radius=i===0?r*.062:i===3?r*.046:Math.max(2,r*.033)
+    return {name,x,y,radius}
+  })
+  const pad=1.5/zoom
+  const boxes=[{x:0,y:0,w:r*.105,h:r*.105},...markers.map(({x,y,radius:w})=>({x,y,w,h:w}))]
+  const labels=[]
+  // In a very small dial prioritise the two hands that determine phase.
+  const order=r*zoom<82?[3,0]:[3,0,6,5,4,1,2]
+  for(const i of order){
+    const marker=markers[i],{name,x,y,radius}=marker
+    const w=ctx.measureText(name).width/2+pad,h=sz*.6
+    const before=previous?.find(l=>l.name===name)
+    // Relax the offset once an obstruction has moved out of the way.
+    const tx=before?x+before.x-before.marker.x:x
+    const ty=before?y+before.y-before.marker.y:y
+    const ease=before && before.gap>2*pad ? Math.min(.13,1.1/Math.hypot(tx-x,ty-y)) : 0
+    let best
+    // Restrict the label centre to the inside of the zodiac. For each
+    // candidate column walk up and down to the nearest unoccupied gap.
+    const column=(cx,wanted=ty+(y-ty)*ease)=>{
+      const span=(.798*r)**2-(Math.abs(cx)+w)**2
+      if(span<h*h)return
+      const limit=Math.sqrt(span)-h
+      const start=clamp(wanted,-limit,limit)
+      for(const sign of [-1,1]){
+        let cy=start
+        for(;;){
+          const b=boxes.find(b=>Math.abs(cx-b.x)<w+b.w+pad-.001&&Math.abs(cy-b.y)<h+b.h+pad-.001)
+          if(!b)break
+          cy=b.y+sign*(h+b.h+pad)
+        }
+        if(Math.abs(cy)>limit)continue
+        const edgeX=clamp(x,cx-w,cx+w),edgeY=clamp(y,cy-h,cy+h)
+        const gap=Math.hypot(edgeX-x,edgeY-y)-radius
+        const cost=gap*gap*(1+(gap/(sz*2))**2)+.05*(3*(cy-y)**2+(cx-x)**2)+(before?3*((cy-ty)**2+(cx-tx)**2):0)
+        if(!best||cost<best.cost-.001)best={name,marker,x:cx,y:cy,w,h,sz,edgeX,edgeY,gap,cost}
+        if(cy===start)break
+      }
+    }
+    const bound=Math.max(0,Math.sqrt(Math.max(0,(r*.798)**2-h*h))-w)
+    column(clamp(tx,-bound,bound),ty)
+    if(ease)column(clamp(tx+(x-tx)*ease,-bound,bound))
+    column(clamp(x,-bound,bound),y)
+    for(const b of boxes){
+      column(b.x+b.w+w+pad)
+      column(b.x-b.w-w-pad)
+    }
+    if(best){boxes.push(best);labels.push(best)}
+  }
+  return labels
+}
+
+function dial(p,r,m,state){
   const {ctx,plate,ring,disc,rivet,arm,label,path,shade}=p
   plate(r)
   for(const f of [.815,.793,.13])ring(r*f,'#dec08a8f',.8)
@@ -191,22 +253,24 @@ function dial(p,r,m,labels){
   }
   const pitch=r*.091
   for(let i=0;i<8;i++)ring(r*.142+pitch*i,'#d8b16884',.7)
-  for(const {longitude:a,name} of m.rings){
-    const i=m.rings.findIndex(v=>v.name===name),range=r*.142+pitch*(i+.5)
-    const color=bodies[name]
-    if(i!==0&&i!==3){
-      ctx.beginPath();ctx.arc(0,0,range,0,tau)
-      ctx.lineWidth=pitch*.75;ctx.strokeStyle=i%2?'#7b57302b':'#a48b6333';ctx.stroke()
-      path([polar(range-pitch*.44,a),polar(range+pitch*.44,a)],color,1.5)
-      const [x,y]=polar(range,a),size=Math.max(2,.033*r)
-      disc(x,y,size,shade(size,['#fff8ed',color,'#432e20'],x,y),'#1a130a',.9)
-    }
+  for(const i of [1,2,4,5,6]){
+    const range=r*.142+pitch*(i+.5)
+    ctx.beginPath();ctx.arc(0,0,range,0,tau)
+    ctx.lineWidth=pitch*.75;ctx.strokeStyle=i%2?'#7b57302b':'#a48b6333';ctx.stroke()
   }
   // An even lunar hand lies behind the corrected one. The angular gap is
   // the very same signed correction that appears on the slotted wheel.
   path([[0,0],polar(r*.81,m.moon-m.correction)],sky,1.5)
   arm(m.sun,r*.818,r*.022,gold)
   arm(m.moon,r*.813,r*.016,pale)
+  // A passing hand must leave all the markers visible, even at conjunction.
+  for(const i of [1,2,4,5,6]){
+    const {longitude:a,name}=m.rings[i],range=r*.142+pitch*(i+.5)
+    const color=bodies[name]
+    path([polar(range-pitch*.44,a),polar(range+pitch*.44,a)],color,1.5)
+    const [x,y]=polar(range,a),size=Math.max(2,.033*r)
+    disc(x,y,size,shade(size,['#fff8ed',color,'#432e20'],x,y),'#1a130a',.9)
+  }
   rivet(...polar(.46*r,m.sun),r*.046,'#ffd154')
   const [x,y]=polar(.187*r,m.moon),radius=.062*r
   disc(x,y,radius,'#0a101a',pale,1)
@@ -218,37 +282,17 @@ function dial(p,r,m,labels){
   path([...limb(1),...limb(1-2*m.illumination).reverse()],'',0,pale,true)
   ring(.105*r,copper,1.1,shade(.105*r,['#57708a','#233f58','#10202f']))
   rivet(0,0,.028*r)
-  if(!labels||r<82)return
-  // Labels follow the individual beads, not a fixed point on each ring.
-  const sz=clamp(r*.061,10.5,16)
-  ctx.font=sz+'px system-ui,sans-serif'
-  const markers=m.rings.map(({name,longitude:a},i)=>{
-    const [x,y]=polar(r*.142+pitch*(i+.5),a)
-    const radius=r*([.062,.033,.033,.046][i]||.033)
-    return {name,x,y,radius}
-  })
-  const boxes=[{x:0,y:0,w:r*.093,h:r*.093},...markers.map(({x,y,radius:w})=>({x,y,w,h:w}))]
-  const names=[]
-  for(const i of [0,3,6,5,4,1,2]){
-    const {name,x,y,radius}=markers[i]
-    const w=ctx.measureText(name).width/2+2,h=sz*.6,side=x>0?-1:1
-    let best
-    for(const dir of [side,-side])for(const dy of [0,1,-1,2,-2,3,-3,4,-4])for(const gap of [4,12,24]){
-      const cy=y+dy*(sz+2)
-      const cx=x+dir*(w+gap+(dy?0:radius))
-      if(Math.hypot(Math.abs(cx)+w,Math.abs(cy)+h)>r*.804)continue
-      if(boxes.some(b=>Math.abs(cx-b.x)<w+b.w+1.5&&Math.abs(cy-b.y)<h+b.h+1.5))continue
-      const cost=Math.hypot(cx-x-w*dir,cy-y)
-      if(!best||cost<best.cost)best={x:cx,y:cy,w,h,cost,dir}
-    }
-    if(!best)continue
-    boxes.push(best)
-    const end=[best.x-w*best.dir,best.y]
-    const a=Math.atan2(end[1]-y,end[0]-x)
-    if(best.cost>radius+7)path([[x+radius*Math.cos(a),y+radius*Math.sin(a)],end],bodies[name]+'cc',.9)
-    names.push([name,best.x,best.y,sz,bodies[name],false,true])
+  const {labels,zoom,value}=state
+  if(!labels||r*zoom<64)return
+  const old=placements.get(state)
+  const keep=old&&r===old.r&&zoom===old.zoom&&Math.abs(value-old.value)<4
+  const names=keep&&old.value===value?old.names:dialNames(ctx,r,m,zoom,keep?old.names:null)
+  placements.set(state,{names,value,r,zoom})
+  for(const {name,marker:{x,y,radius},edgeX,edgeY,gap} of names){
+    const a=Math.atan2(edgeY-y,edgeX-x)
+    if(gap>0)path([[x+radius*Math.cos(a),y+radius*Math.sin(a)],[edgeX,edgeY]],bodies[name]+'cc',.9)
   }
-  for(const args of names)label(...args)
+  for(const {name,x,y,sz} of names)label(name,x,y,sz,bodies[name],false,true)
 }
 
 function pinDrive(p,r,m,labels){
@@ -275,13 +319,23 @@ function pinDrive(p,r,m,labels){
   if(labels&&r>=83){
     const s=clamp(.081*r,11,15)
     const text=(x,y,msg,c)=>label(msg,x,y,s,c,false,true)
-    const sign=Math.sin(m.slot)>0?-1:1
-    path([[offset,0],[2*u,2.5*u*sign],[5*u,2.5*u*sign]],gold,1)
-    path([[0,0],[-2*u,2.5*u*sign],[-5*u,2.5*u*sign]],sky,1)
-    text(-5.1*u,3.6*u*sign,'Pin axis',sky)
-    text(5.4*u,3.6*u*sign,'Slot axis',gold)
-    text(...pos(7.24*u,m.anomaly),'Pin',pale)
-    if(r>119)text(...pos(10.4*u,m.anomaly+.38),'Slot',gold)
+    // The axes are stationary in this frame. Keep their names in the
+    // central hub, with the moving captions out near the toothed rim.
+    for(const [x,dir,c,msg] of [[0,-1,sky,'Pin axis'],[offset,1,gold,'Slot axis']]){
+      const end=x+dir*3.8*u
+      path([[x,0],[x+dir*1.15*u,-u],[end,-u]],c,1)
+      text(end,-2.1*u,msg,c)
+    }
+    const caption=pos(9.95*u,m.anomaly-.40)
+    path([pin,caption],pale,.8)
+    text(...caption,'Pin',pale)
+    if(r>119){
+      const other=pos(10.45*u,m.slot+.42)
+      other[0]+=offset
+      path([radial(10.8),other],gold,.8)
+      text(...other,'Slot',gold)
+    }
+    rivet(...pin,.50*u,pale)
   }
   ctx.restore()
 }
@@ -385,7 +439,7 @@ export function drawAntikythera(ctx,width,height,state){
   for(const {kind,x,y,r} of layout(width,height,mode)){
     ctx.save()
     ctx.translate(x,y)
-    if(kind==='face')dial(p,r,m,labels)
+    if(kind==='face')dial(p,r,m,state)
     else if(kind==='pin')pinDrive(p,r,m,labels)
     else if(kind==='chain')train(p,r,m,labels)
     else spiral(p,r,m,kind==='upper',labels)

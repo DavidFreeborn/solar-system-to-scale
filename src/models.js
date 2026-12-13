@@ -72,11 +72,13 @@ const limbShader=`
   varying vec3 n,eye;
   uniform vec3 air, light;
   uniform float airDensity, falloff;
+  uniform float eclipseRim;
   void main(){
     #include <logdepthbuf_fragment>
     float z=abs(dot(normalize(n),normalize(eye)));
     float d=smoothstep(-.19,.32,dot(normalize(n),light));
     gl_FragColor=vec4(air,airDensity*d*exp(-max(0.,falloff-z*z)*12./falloff));
+    gl_FragColor=mix(gl_FragColor,vec4(1.,.18,.02,exp(-max(0.,falloff-z*z)*1.45/falloff)),eclipseRim);
     #include <colorspace_fragment>
   }`
 async function makeBody(b){
@@ -93,7 +95,7 @@ async function makeBody(b){
   const axes=vector((b.eq||b.r)/b.r,(b.polar||b.r)/b.r,(b.mid||b.eq||b.r)/b.r)
   const u=uniforms({
     shadeMap:null,shadeMatrix:new T.Matrix4(),shadeEnabled:false,
-    projectMap:radial.has(id),displace:0,sampleOrigin:id==='mercury'||['europa','ganymede','callisto','phoebe'].includes(id),axes, surface:map,pluto:id==='pluto',terrain:null,relief:0,neptune:id==='neptune',natural:false, mapped:!!map, clouds, cities, rings, air:new T.Color(air[id]?.[0]??0),
+    projectMap:radial.has(id),displace:0,sampleOrigin:id==='mercury'||['europa','ganymede','callisto','phoebe'].includes(id),axes, surface:map,pluto:id==='pluto',terrain:null,relief:0,neptune:id==='neptune',natural:false, mapped:!!map, clouds, cities, rings, eclipseRim:0,air:new T.Color(air[id]?.[0]??0),
     airDensity:air[id]?.[1]??0, rocky:g!==sphere, partialMap:partial.has(id),mapMidtone:midtone[id]||0, titan:id==='titan', earth:id==='earth', lunar:id==='moon', solar:b===sun,
     tint:new T.Color(minor?.tint??tint[id]??0xffffff),exposure:minor?.exposure||power[id]||1,
     count:0, occluder:Array.from({length:6},()=>new T.Vector4()), ringed:id==='saturn',
@@ -242,6 +244,7 @@ export function models(scene,invalidate,renderer){
         u.exposure.value=haze?power.titan:1.25
       }
       u.natural.value=natural
+      u.eclipseRim.value=b.eclipseRim||0
       u.radius.value=b.r/unit
       u.light.value.copy(b.pos).normalize().negate()
       u.sunDistance.value=b===sun?1:b.pos.length()/b.r

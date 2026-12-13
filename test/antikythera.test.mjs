@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {instrument,antikytheraModel,antikytheraDrag,drawAntikythera} from '../src/history/antikythera.js'
+import {instrument,antikytheraModel,antikytheraDrag,drawAntikythera,dialNames} from '../src/history/antikythera.js'
 
 const year=365.25, month=year*19/235
 const near=(x,y,tolerance=1e-8)=>assert.ok(Math.abs(x-y)<tolerance,x+' differs from '+y)
@@ -67,5 +67,77 @@ test('Reconstruction draws finite coordinates across desktop, mobile and short v
     for(const mode of antikytheraModel.options.keys())for(const value of [0,9,-2,136.2*month]){
       drawAntikythera(ctx,width,height,{zoom:1,dx:0,dy:0,labels:true,mode,value})
     }
+  }
+})
+
+const metrics={measureText(t){return {width:t.length*.57*parseFloat(this.font)}}}
+const disjoint=(a,b)=>Math.abs(a.x-b.x)>=a.w+b.w||Math.abs(a.y-b.y)>=a.h+b.h
+
+test('Dial names clear the zodiac, hub, beads and one another through conjunctions',()=>{
+  for(const [r,zoom,count] of [[76,1,2],[76,1.35,7],[90,1,7],[126,1,7],[189,1,7]]){
+    let old
+    for(let i=-200;i<=200;i++){
+      // Include the exact day-zero conjunction and run time backwards.
+      const m=instrument(-i*.96)
+      const names=dialNames(metrics,r,m,zoom,old)
+      assert.equal(names.length,count)
+      assert.equal(new Set(names.map(n=>n.name)).size,count)
+      const blocked=[{x:0,y:0,w:.105*r,h:.105*r}]
+      for(const [k,{longitude:a}] of m.rings.entries()){
+        const path=r*[.187,.2785,.3695,.46,.5515,.6425,.7335][k]
+        const bead=r*([.062,.033,.033,.046][k]||.033)
+        blocked.push({x:path*Math.sin(a),y:-path*Math.cos(a),w:bead,h:bead})
+      }
+      for(const n of names){
+        assert.ok(Math.hypot(Math.abs(n.x)+n.w,Math.abs(n.y)+n.h)<.8*r)
+        assert.ok(blocked.every(b=>disjoint(n,b)),n.name+' overlapped at step '+i)
+        blocked.push(n)
+      }
+      old=names
+    }
+  }
+})
+
+test('Sun and Moon stay attached during playback and fixed axes keep their captions',()=>{
+  const names=new Map()
+  const ctx=new Proxy({
+    ...metrics,
+    createRadialGradient:()=>({addColorStop(){}}),
+    fillText:(s,x,y)=>names.set(s,{x,y})
+  },{get:(a,k)=>a[k]??(()=>{})})
+  for(const [w,h] of [[940,490],[390,548],[320,245]]){
+    const state={mode:0,dx:0,dy:0,zoom:1,labels:true}
+    let last
+    const draw=value=>{
+      state.value=value
+      names.clear()
+      drawAntikythera(ctx,w,h,state)
+      return new Map(names)
+    }
+    // The original solver could switch sides every frame near day nine,
+    // even at real time. At 60 fps the hands barely move in one frame.
+    for(let i=0;i<100;i++){
+      const frame=draw(9+i/60)
+      for(const key of ['Sun','Moon']){
+        const curr=frame.get(key)
+        assert.ok(curr)
+        if(last){
+          const prev=last.get(key)
+          assert.ok(Math.hypot(curr.x-prev.x,curr.y-prev.y)<1,key+' jumped on frame '+i)
+        }
+      }
+      last=frame
+    }
+    assert.deepEqual(draw(state.value),last)
+    if(w===940){
+      const a=draw(-.001),b=draw(.001)
+      for(const key of ['Pin axis','Slot axis']){
+        assert.ok(a.has(key))
+        assert.deepEqual(a.get(key),b.get(key))
+      }
+    }
+    state.labels=false
+    const hidden=draw(9)
+    for(const key of ['Sun','Moon','Pin axis','Slot axis'])assert.ok(!hidden.has(key))
   }
 })

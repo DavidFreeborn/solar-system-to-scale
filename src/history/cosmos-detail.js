@@ -105,3 +105,99 @@ export function epicycleWindow(data,state,w,h,project,hits){
     }
   }
 }
+
+// The two positions can be only a pixel apart in the whole system.
+// Reuse their projected coordinates and the two computed tracks. This
+// enlarges the comparison without moving either point in the orrery.
+export function solarWindow(data,state,w,h,project,hits){
+  if(!data.solarComparison||state.orbits===false||w<260||h<170)return
+  const {circle,path,marker}=data.solarComparison
+  const mean=project(marker.position),sun=hits.find(p=>p.name==='Sun')
+  if(!sun||!inView(sun,w,h)||!inView(mean,w,h))return
+  const gap=separation(mean,sun)
+  if(gap<.12||gap>=22)return
+  const width=Math.round(Math.min(207,w*.43,h*.52)),height=Math.round(width*.76)
+  if(width<107)return
+  const right=w-width-8,bottom=h-height-8
+  const free=[[right,8],[8,8],[right,bottom],[8,bottom]].find(([x,y])=>!hits.some(p=>
+    p.x+p.r+7>x&&p.x-p.r-7<x+width&&p.y+p.r+7>y&&p.y-p.r-7<y+height))
+  if(!free)return
+  const [x,y]=free,ox=x+width/2,oy=y+height/2
+  const scale=height*.39/gap
+  if(scale<1.4)return
+  const local=p=>[ox+scale*(p.x-(mean.x+sun.x)/2),oy+scale*(p.y-(mean.y+sun.y)/2)]
+  const [sx,sy]=local(sun),[mx,my]=local(mean)
+  const small=width<148
+  return {
+    owner:'Sun',factor:scale,box:[x,y,x+width,y+height],
+    draw(ctx){
+      ctx.save()
+      ctx.beginPath()
+      ctx.roundRect(x+.5,y+.5,width-1,height-1,7)
+      ctx.fillStyle='#07101bf7'
+      ctx.fill()
+      ctx.lineWidth=1
+      ctx.strokeStyle='#99bada65'
+      ctx.stroke()
+      ctx.clip()
+      function curve(points,color,dashed){
+        ctx.beginPath()
+        for(let i=0;i<points.length;i++){
+          const q=local(project(points[i]))
+          if(i)ctx.lineTo(...q)
+          else ctx.moveTo(...q)
+        }
+        ctx.strokeStyle=color
+        ctx.lineWidth=1.6
+        ctx.setLineDash(dashed?[5,4]:[])
+        ctx.stroke()
+        ctx.setLineDash([])
+      }
+      curve(path.points,path.color,false)
+      curve(ringPoints(circle,512),circle.color,true)
+      ctx.beginPath()
+      ctx.moveTo(mx,my)
+      ctx.lineTo(sx,sy)
+      ctx.lineWidth=1.3
+      ctx.strokeStyle='#d7e2efae'
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.arc(sx,sy,small?4.25:5.5,0,Math.PI*2)
+      ctx.fillStyle=path.color
+      ctx.fill()
+      ctx.lineWidth=1.2
+      ctx.strokeStyle='#fff1b5'
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(mx,my-5)
+      ctx.lineTo(mx+5,my)
+      ctx.lineTo(mx,my+5)
+      ctx.lineTo(mx-5,my)
+      ctx.closePath()
+      ctx.fillStyle='#06111a'
+      ctx.fill()
+      ctx.lineWidth=2
+      ctx.strokeStyle=circle.color
+      ctx.stroke()
+      const type=(text,X,Y,col,size,align)=>{
+        ctx.textBaseline='middle'
+        ctx.textAlign=align
+        ctx.font='500 '+size+'px system-ui,sans-serif'
+        ctx.lineJoin='round'
+        ctx.lineWidth=4
+        ctx.strokeStyle='#07101bf7'
+        ctx.strokeText(text,X,Y)
+        ctx.fillStyle=col
+        ctx.fillText(text,X,Y)
+      }
+      if(state.labels!==false){
+        const smallType=small?10.5:12.5
+        const top=y+(small?11:15),end=y+height-(small?11:15)
+        type('Mean Sun',x+8,my<sy?top:end,circle.color,smallType,'left')
+        type('True Sun',x+8,my<sy?end:top,path.color,smallType,'left')
+      }
+      type((scale>=10?Math.round(scale):+scale.toFixed(1))+'×',x+width-7,y+(small?11:15),'#c0cfdb',small?10:12,'right')
+      ctx.restore()
+    }
+  }
+}

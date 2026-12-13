@@ -3,6 +3,7 @@
 varying vec3 n, p, eye, localDir;
 varying vec2 coord;
 varying float cavity;
+uniform float eclipseRim;
 uniform bool natural, neptune, pluto;
 uniform float relief, mapMidtone;
 uniform bool projectMap, shadeEnabled, sampleOrigin;
@@ -142,6 +143,9 @@ void main(){
       glow+=air*airDensity*(.035+limb*.95)*scatter;
       if(earth) glow+=vec3(1.,.32,.06)*exp(-abs(mu)*29.)*limb*.36*vis;
     }
+    // Illustrative refracted sunlight along Earth's limb as seen
+    // from the Moon, through the thin upper atmosphere on the night side.
+    if(eclipseRim>0.)glow=mix(glow,.016*glow+vec3(.86,.114,.015)*exp(-facing*facing*54.),eclipseRim);
     vec3 color=base*(bounce+day*1.24)+glow;
     // A deliberately separate inspection light, never applied by default.
     if(fill>0.){

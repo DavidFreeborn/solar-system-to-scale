@@ -2,7 +2,7 @@ import * as T from 'three'
 import {byId,frame,sun} from '../space.js'
 import {construction,hue,ringPoints,vec} from './cosmos-geometry.js'
 import {captions} from './cosmos-labels.js'
-import {epicycleWindow} from './cosmos-detail.js'
+import {epicycleWindow,solarWindow} from './cosmos-detail.js'
 
 const aliases={'Mean Sun':'sun','Mean Moon':'moon'}
 const bodyId=body=>aliases[body.name]||(body.id||body.name||'').toLowerCase()
@@ -20,6 +20,17 @@ export function symbolLayout(data,project,unit,w,h){
     const outer=pixels*(bodyId(b)==='saturn'?2.42:1)
     return {b,x,y,depth,outer,r,limit:1}
   })
+  if(data.solarComparison){
+    const star=entries.find(p=>p.b.name==='Sun')
+    const m=project(data.solarComparison.marker.position)
+    if(star&&m.depth>0){
+      const d=Math.hypot(star.x-m.x,star.y-m.y)
+      // This is a mathematical marker, not a second globe. On compact
+      // displays keep the solar disc legible and draw the diamond at its
+      // projected location. The comparison window separates both points.
+      star.limit=Math.min(star.limit,Math.max(7,.49*d)/star.outer)
+    }
+  }
   for(let i=0;i<entries.length;i++){
     const p=entries[i]
     for(let j=0;j<i;j++){
@@ -153,7 +164,7 @@ export function createCosmos(container,overlay,redraw,host){
         const padding=pos.r*2.6
         if(pos.x< -padding||pos.x>w+padding||pos.y< -padding||pos.y>h+padding)continue
         const body=byId[bodyId(b)]
-        hits.push({...pos,r:pos.r*(body?.id==='saturn'?2.42:1),name:b.name,color:b.color})
+        hits.push({...pos,r:pos.r*(body?.id==='saturn'?2.42:1),name:b.name,caption:b.caption,color:b.color})
         if(pos.r<.08)continue
         if(body&&sizes[body.id]){
           if(!body.model)universe.request(body)
@@ -175,10 +186,10 @@ export function createCosmos(container,overlay,redraw,host){
             const k=cycles.get(ring.owner)||0
             cycles.set(ring.owner,k+1)
             style={...ring,color:k%2?'#83e5da':'#ffce78',opacity:.96,width:1.8}
-          }else if(state.key==='tycho'&&['Sun','Mars'].includes(ring.owner)){
+          }else if(state.key==='tycho'&&ring.owner==='Mars'){
             style={...ring,color:hue(ring.color),opacity:.96,width:2}
           }
-          artwork.line(points,style)
+          if(!ring.mean)artwork.line(points,style)
           if(ring.name){
             const anchors=[.1,.36,.65,.88,.24,.5,.72,.01].map(t=>project(points[Math.round(steps*t)]))
             rings.push({...style,anchors})
@@ -187,12 +198,22 @@ export function createCosmos(container,overlay,redraw,host){
         for(const path of data.paths||[]){
           if(path.epicycle?state.epicycles===false:state.orbits===false&&!path.fill)continue
           artwork.path(path)
+          if(path.name){
+            const anchors=[.1,.36,.65,.88,.24,.5,.72,.01].map(t=>project(path.points[Math.round((path.points.length-1)*t)]))
+            rings.push({...path,anchors})
+          }
+        }
+        // Draw the dashed mean path last. Where the projections nearly
+        // coincide the gold line remains visible between the dashes.
+        if(data.solarComparison&&state.orbits!==false){
+          const {circle}=data.solarComparison
+          artwork.line(ringPoints(circle,512),circle)
         }
         for(const j of data.joints||[]){
           const isCycle=j.epicycle??(!j.name&&!j.crossing&&!j.movingCentre)
           if(isCycle?state.epicycles===false:state.orbits===false)continue
           const p=project(j.position)
-          if(p.depth>camera.near)joints.push({...p,name:j.name,color:j.color,r:j.crossing?6:4,crossing:j.crossing})
+          if(p.depth>camera.near)joints.push({...p,name:j.name,color:j.color,r:j.crossing?6:4,crossing:j.crossing,meanSun:j.meanSun})
         }
       }
       for(const s of data.solids||[])artwork.solid(s)
@@ -215,9 +236,16 @@ export function createCosmos(container,overlay,redraw,host){
       for(const obj of hidden)obj.visible=true
     }
     hits.sort((a,b)=>a.depth-b.depth)
-    const detail=epicycleWindow(data,state,w,h,project,hits)
+    // The labelled solar comparison takes the place of a tiny circle
+    // enlargement in Nīlakaṇṭha's overview. Individual planetary views
+    // still give priority to the selected planet's own construction.
+    const detail=epicycleWindow(data,state,w,h,project,hits)||
+      (state.key==='nilakantha'?solarWindow(data,state,w,h,project,hits):null)
     if(detail)hits.detail=detail
+    rings.sort((a,b)=>Number(!!b.solar)-Number(!!a.solar))
     captions(ctx,w,h,state,hits,joints,rings,detail)
+    const mean=joints.find(j=>j.meanSun)
+    if(mean)hits.meanSun=mean
     return hits
   }
   function dispose(){

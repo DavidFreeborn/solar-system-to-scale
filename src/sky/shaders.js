@@ -13,7 +13,7 @@ export const skyFragment=`
   uniform mat3 galactic;
   uniform vec3 light;
   uniform float solarChord,visibleSun,pixel,exposure,atlas;
-  uniform bool showMap;
+  uniform bool showMap,corona;
   void main(){
     vec3 dir=normalize(ray);
     vec3 rgb=vec3(0.);
@@ -36,6 +36,13 @@ export const skyFragment=`
     float unresolved=(1.-smoothstep(.22,.6,solarChord/pixel))*min(1.,solarChord/(pixel*.018));
     float psf=unresolved*exp(-1.4*d*d/(pixel*pixel));
     rgb+=vec3(1.,.85,.65)*visibleSun*max(glow,psf);
+    // A smooth illustrative corona, occulted by the same lunar mesh as
+    // the photosphere. No historical streamer pattern is assumed.
+    if(corona){
+      float radius=max(1.,d/max(solarChord,1.e-10));
+      float exposed=1.-smoothstep(.00001,.018,visibleSun);
+      rgb+=vec3(.91,.94,1.)*exposed*(.79*pow(radius,-8.)+.31*pow(radius,-3.7));
+    }
     gl_FragColor=vec4(rgb,1.);
   }`
 

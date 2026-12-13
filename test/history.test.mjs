@@ -320,3 +320,75 @@ test('Swept sectors are optional and Kepler’s five solids always appear togeth
   assert.ok(fill.every(p=>p.owner==='Mars'))
   assert.equal(view('kepler',0,'All five solids').solids.length,5)
 })
+
+import {indianSun,ibnSun} from '../src/history/systems.js'
+
+test('The annual solar path remains visible in Earth-centred systems and their detail views',()=>{
+  for(const key of ['eudoxus','ptolemy','ibn','nilakantha','tycho','capella']){
+    const model=models.find(m=>m.key===key)
+    for(const [mode,label] of model.options.entries()){
+      if(model.flatModes?.includes(mode)||['Planetary shells','Inner shells','Mars in four steps'].includes(label))continue
+      for(const t of [-13,0,183,545,987]){
+        const s=view(key,t,label)
+        const [solar,...extra]=[...s.rings,...s.paths].filter(p=>p.solar&&!p.mean)
+        assert.ok(solar?.name&&solar.owner==='Sun',[key,label,t])
+        assert.equal(extra.length,0)
+        const sun=body(s,'Sun')
+        if(solar.centre){
+          close(distance(sun,solar.centre),solar.radius)
+          assert.ok(distance(solar.centre,s.centre)+solar.radius<s.extent)
+        }else{
+          for(const p of solar.points)assert.ok(distance(p,s.centre)<s.extent)
+          if(key!=='eudoxus')assert.ok(solar.points.some(p=>distance(p,sun)<1e-9))
+        }
+      }
+    }
+  }
+  for(const key of ['copernicus','ellipse']){
+    const scene=view(key)
+    assert.ok(![...scene.paths,...scene.rings].some(p=>p.solar))
+    close(distance(body(scene,'Sun')),0)
+  }
+})
+
+test('Nīlakaṇṭha’s mean Sun is the common moving centre, with the true Sun determined by the solar correction',()=>{
+  const k=3/80,a=78*deg,T=365.25868
+  for(let day=0;day<365;day+=4){
+    const s=view('nilakantha',day,'Orbit ratios')
+    const {circle,marker,path}=s.solarComparison
+    const L=161*deg+tau*day/T
+    const {mean,sun,K}=indianSun(L)
+    equalDirection(azimuth(mean),L)
+    close(distance(mean),1)
+    close(distance(sun),K)
+    close(distance(sun,mean),k*K)
+    close(Math.sin(azimuth(sun)-L),-k*Math.sin(L-a))
+    close(distance(mean,marker.position),0)
+    close(distance(sun,body(s,'Sun')),0)
+    close(distance(path.points[0],path.points.at(-1)),0)
+    assert.ok(circle.dashed&&!path.dashed&&circle.color!==path.color)
+    for(const name of planets){
+      const orbit=s.rings.find(r=>r.owner===name&&!r.epicycle)
+      close(distance(orbit.centre,mean),0)
+    }
+    close(distance(circle.centre,body(s,'Earth')),0)
+    close(distance(view('nilakantha',day+T,'Orbit ratios').solarComparison.marker.position,mean),0)
+  }
+  close(indianSun(a).K,1/(1-k))
+  close(indianSun(a+Math.PI).K,1/(1+k))
+})
+
+test('Ibn al-Shāṭir’s solar distance has the extrema in Roberts’s account',()=>{
+  const a=79.2*deg
+  close(distance(ibnSun(a,60,a).sun),67+7/60)
+  close(distance(ibnSun(a+Math.PI,60,a).sun),52+53/60)
+  const s=view('ibn',37,'Sun')
+  assert.equal(s.rings.filter(r=>r.epicycle).length,2)
+  assert.ok(s.solarComparison.path.points.includes(body(s,'Sun')))
+})
+
+test('Kepler identifies the five regular solids as Platonic solids',()=>{
+  const m=models.find(m=>m.key==='kepler')
+  assert.match(m.name,/Platonic solids/)
+  for(const term of ['cube','tetrahedron','dodecahedron','icosahedron','octahedron'])assert.ok(m.text.join(' ').includes(term))
+})

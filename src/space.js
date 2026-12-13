@@ -43,14 +43,14 @@ export function pole(ra,dec) {
 const spin={hyperion:13,phoebe:9.2735/24,nix:1.829,hydra:0.4295}
 // Apparent directions for an observer. Hold the observer at reception time.
 // Iterate the flight time from the emission position in the heliocentric frame.
-function positionAt(b,jd){
+export function positionAt(b,jd){
   const p=relative(b,jd)
   if(b.parent==='sun')return p.add(vector(...barycentricOffset(b.id,jd)))
   return b.parent?p.add(positionAt(byId[b.parent],jd)):p
 }
 export function lightTime(from,jd){
   for(const b of all){
-    if(from===b||b.missing||b===sun)continue
+    if(from===b||from.host===b||b.missing||b===sun)continue
     let t=jd
     for(let i=0;i<2;i++){
       t=jd-b.pos.distanceTo(from.pos)/25902068371.2

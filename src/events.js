@@ -1,5 +1,14 @@
 // Times are starting viewpoints in UTC, including approaches before closest passage.
 export const events=[
+  ['Eclipses',[
+    ['relativity','The eclipse that tested relativity','1919-05-29T13:08','earth'],
+    ['cornwall','Totality crosses Europe','1999-08-11T11:03','earth'],
+    ['usa','Totality crosses the United States','2017-08-21T18:26','earth'],
+    ['longMoon','The long lunar eclipse of 2018','2018-07-27T20:22','moon'],
+    ['solarEclipse','The Moon’s shadow over North America','2024-04-08T18:17','earth'],
+    ['lunarEclipse','Earth’s shadow on the Moon','2025-03-14T06:58','moon'],
+    ['spain','Totality reaches Spain','2026-08-12T18:31','earth']
+  ]],
   ['Transits and alignments',[
     ['venus04','Venus crosses the Sun','2004-06-08T08:20','sun','earth',.82,600],
     ['venus12','The last Venus transit of the century','2012-06-06T01:29','sun','earth',.82,600],
@@ -22,15 +31,6 @@ export const events=[
     ['charon15','Charon from New Horizons','2015-07-14T12:03','charon','horizons',3,10],
     ['juno16','Juno arrives at Jupiter','2016-07-05T01:00','jupiter','juno',52,60],
     ['parker24','Parker skims the Sun','2024-12-24T11:53','sun','parker',17,600]
-  ]],
-  ['Eclipses',[
-    ['relativity','The eclipse that tested relativity','1919-05-29T13:08','earth'],
-    ['cornwall','Totality crosses Europe','1999-08-11T11:03','earth'],
-    ['usa','Totality crosses the United States','2017-08-21T18:26','earth'],
-    ['longMoon','The long lunar eclipse of 2018','2018-07-27T20:22','moon'],
-    ['solarEclipse','The Moon’s shadow over North America','2024-04-08T18:17','earth'],
-    ['lunarEclipse','Earth’s shadow on the Moon','2025-03-14T06:58','moon'],
-    ['spain','Totality reaches Spain','2026-08-12T18:31','earth']
   ]],
   ['Comets',[
     ['halley10','Halley returns in 1910','1910-04-20T12:00','halley-orbit',null,null,864000],

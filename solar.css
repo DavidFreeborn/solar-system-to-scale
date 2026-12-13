@@ -199,7 +199,6 @@ dt,#note{color:var(--soft)}
 #release{color:var(--soft)}
 #release:hover,#fromHere:hover{color:var(--accent)}
 #release svg{width:16px}
-#eventName{color:var(--soft);max-width:30ch;line-height:1.35}
 #view{overflow:auto;position:fixed;z-index:6;inset:75px 1.5vw auto auto;margin:0;max-height:calc(100dvh - 86px);width:min(350px,96vw);padding:15px 20px 14px}
 #view:modal{inset:0;margin:auto;max-height:95dvh}
 #view::backdrop{background:#02060c80}
@@ -265,7 +264,6 @@ dt,#note{color:var(--soft)}
   #message{bottom:99px}
   #tools button{min-height:44px}
   #app #fullscreen{display:none}
-  #eventName{font-size:13px;max-width:100%}
   #momentsList time{font-size:12px}
   #links button{gap:6px}
 }
@@ -275,7 +273,6 @@ dt,#note{color:var(--soft)}
   #app #fullscreen{display:none}
   #tools{left:auto;right:10px;top:2px;bottom:auto}
   #scale{bottom:10px}
-  #eventName{max-width:22ch}
 }
 @media(max-height:510px) and (max-width:579px){
   #title{font-size:23px}
@@ -440,5 +437,86 @@ dt,#note{color:var(--soft)}
 #stage #tools {
   background-color:rgb(4 10 18 / .72);
   box-shadow:0 0 9px 5px rgb(4 10 18 / .72);
+}
+
+/* Each event shares a single clock across the viewpoints. */
+#eventBar{
+  display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
+  gap:20px;padding:12px var(--pad);background:#0b111b;border-bottom:1px solid #263244
+}
+#eventBar #eventName{max-width:none;font:normal clamp(24px,2vw,32px)/1.06 var(--tool-serif);color:var(--ink);text-shadow:none}
+#eventNote{margin:4px 0 0;color:var(--soft);font-size:14px;line-height:1.35}
+#eventViews,#eventSections{display:flex;align-items:stretch;gap:clamp(12px,1.6vw,28px)}
+#eventViews button,#eventSections button{color:#c5d0e0;border-bottom:2px solid transparent;line-height:1.12;min-height:42px}
+#eventViews button[aria-pressed=true]{color:var(--accent);border-color:currentColor}
+#eventViews button:hover,#eventSections button:hover{color:var(--accent)}
+#endEvent{color:#bbcbdd}
+#eventTime{background:#080e16;display:flex;align-items:center;padding-inline:var(--pad);gap:14px;border-top:1px solid #172130}
+#eventTime>div{position:relative;flex:1;min-width:0}
+#eventTime>div:after{content:"";position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:1px;height:16px;background:#e9c489;pointer-events:none}
+#scrub{position:relative;z-index:1;display:block;width:100%;height:34px;accent-color:var(--accent);cursor:ew-resize;margin:0;touch-action:none}
+#scrub::-webkit-slider-runnable-track{height:4px;background:#546378}
+#scrub::-webkit-slider-thumb{margin-top:-6px}
+#eventTime button{min-height:38px;font-size:13px;color:var(--accent);gap:7px}
+#eventTime svg{width:17px}
+.event #switch{display:none}
+.event #methods{margin-left:auto}
+.event #tools{top:8px}
+.event #tools :is(#natural,#restore){display:none}
+@media(max-width:365px){.event #stage #tools #options{min-width:26px;font-size:0!important}.event #stage #tools #options svg{display:block;width:17px}}
+.event #tools #options{margin:0}
+#moments{padding-top:0}
+#moments .heading{padding-top:14px;margin-bottom:5px}
+#eventSections{background:var(--panel);position:sticky;top:0;gap:4px;justify-content:space-between;border-bottom:1px solid var(--edge)}
+#eventSections button{font-size:14px;color:var(--accent)}
+#momentsList h3{margin-top:16px}
+@media(max-width:1050px){
+  #eventBar{grid-template-columns:1fr auto;gap:2px 12px;padding-block:9px 0}
+  #eventViews{grid-column:1/-1;gap:24px}
+  #endEvent{grid-row:1;grid-column:2;align-self:start}
+  #eventBar #eventName{font-size:23px}
+  #eventNote{font-size:13px}
+}
+@media(max-width:740px){
+  #eventBar{padding:9px 13px 0}
+  #eventViews{gap:12px;justify-content:space-between}
+  #eventViews button{font-size:13px}
+  #eventTime{gap:7px;padding-inline:6px 13px}
+  #eventBar #eventName{font-size:21px}
+  .event #tools{top:auto;bottom:0;width:auto;left:var(--pad);gap:16px}
+  .event #zoom{bottom:0;right:5px}
+  .event #scale{bottom:auto;top:10px;left:12px}
+  .event #tools{left:8px;gap:7px}
+  .event #tools button{font-size:12px!important}
+  .event #zoom button{min-width:34px;width:34px}
+  .event #tools button:is(#pathToggle,#labelToggle):before{width:11px;height:11px}
+  .event #tools #options{min-height:40px}
+}
+@media(max-width:480px){
+ #eventSections button{font-size:12px}
+ #eventViews{gap:8px}
+ #eventBar{column-gap:4px}
+ #eventViews button{flex:1 1 auto;line-height:1.2}
+ #eventNote{font-size:12px}
+ #eventBar #eventName{font-size:20px}
+ #eventTime button{font-size:12px}
+}
+@media(max-height:540px){
+  #eventBar{grid-template-columns:1fr auto auto;gap:10px;padding:2px 10px}
+  #eventBar #eventName{font-size:17px}
+  #eventViews{grid-column:auto;gap:11px}
+  #eventViews button{min-height:36px;font-size:12px;max-width:86px}
+  #endEvent{grid-column:auto;grid-row:auto}
+  #eventNote{display:none}
+  .event #tools{top:0;bottom:auto;left:auto;right:10px;width:auto}
+  .event #stage #tools button,.event #eventTime button{min-height:32px}
+  .event #zoom,.event #scale{bottom:5px;top:auto}
+  .event #tools :is(#pathToggle,#labelToggle){display:none}
+}
+@media(max-width:550px) and (max-height:540px){
+  #eventBar{grid-template-columns:minmax(0,1fr) auto}
+  #endEvent{grid-column:2;grid-row:1}
+  #eventText{display:none}
+  #eventViews{gap:6px}
 }
 

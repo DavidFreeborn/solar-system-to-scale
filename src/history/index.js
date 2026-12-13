@@ -117,7 +117,30 @@ export function openHistory(key='',host){
         line=body+' takes '+interval+' to travel along each arc. The two shaded regions have equal areas.'
       }else if(state.mode!==1)line='The Sun lies at one focus of each ellipse. Planets move fastest when closest to the Sun.'
     }
-    $('caption').textContent=line
+    if(!state.orbits){
+      if(model.key==='nilakantha'&&/dashed|gold/i.test(line)){
+        line=choice==='Moon'?'The Moon travels around Earth about thirteen times in a year.':
+          choice==='Sun'?'The true Sun sometimes leads and sometimes trails a point that circles Earth at a steady rate.':
+          'The mean Sun is an imaginary point circling Earth once a year. All five planetary circles share this moving centre.'
+      }
+      if(model.key==='ibn'&&choice==='Sun')line='Two epicycles change the Sun’s direction and distance from Earth.'
+      if(model.key==='capella'&&choice==='Venus')line='Venus circles the Sun while the Sun travels around Earth.'
+      if(model.key==='tycho'&&/diamonds/.test(line))line='Mars circles the Sun while the Sun travels around Earth.'
+    }
+    const caption=$('caption')
+    caption.textContent=line
+    if(['nilakantha','ibn'].includes(model.key)){
+      // Keep the cue intelligible without colour. The corresponding
+      // marker is a diamond and its path is dashed.
+      const fragments=line.split(/(mean Sun|true Sun)/gi)
+      caption.replaceChildren(...fragments.map((text,i)=>{
+        if(i%2===0)return text
+        const span=document.createElement('span')
+        span.textContent=text
+        span.style.color=/^mean/i.test(text)?'#73e4ff':'#ffd180'
+        return span
+      }))
+    }
     const scale=model.scales?.[state.mode]||model.scale||''
     $('spacing').textContent=scale
     $('spacing').hidden=!scale
@@ -279,6 +302,7 @@ export function openHistory(key='',host){
   $('orbits').onclick=()=>{
     state.orbits=!state.orbits
     $('orbits').setAttribute('aria-pressed',String(state.orbits))
+    describe()
     changed=true
   }
   $('epicycles').onclick=()=>{
@@ -371,6 +395,7 @@ export function openHistory(key='',host){
   function pointed(x,y){
     const contains=box=>box&&x>=box[0]&&x<=box[2]&&y>=box[1]&&y<=box[3]
     if(contains(hits.detail?.box))return {name:hits.detail.owner,inset:true}
+    if(contains(hits.meanSun?.label))return {name:'Sun',inset:true}
     const dist=h=>Math.hypot(h.x-x,h.y-y)
     return hits.find(h=>contains(h.label))||
       hits.filter(h=>dist(h)<Math.max(12,h.r)).sort((a,b)=>dist(a)-dist(b))[0]

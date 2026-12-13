@@ -68,7 +68,7 @@ function adaptation(camera,direction,radius,visible){
 export function sky(scene,invalidate=()=>{}){
   const u={
     observerPc:{value:new T.Vector3()},years:{value:0},galactic:{value:galactic},
-    light:{value:new T.Vector3()},solarChord:{value:0},visibleSun:{value:0},
+    light:{value:new T.Vector3()},solarChord:{value:0},visibleSun:{value:0},corona:{value:false},
     dpr:{value:1},pixel:{value:.001},exposure:{value:1},atlas:{value:1},
     backgroundMap:{value:null},showMap:{value:false}
   }
@@ -104,7 +104,7 @@ export function sky(scene,invalidate=()=>{}){
     u.backgroundMap.value=map
     invalidate()
   }).catch(e=>console.warn('Milky Way unavailable',e))
-  return (observer,enabled,{jd=2451545,mode='atlas',exposure=1,camera,height=800,dpr=1}={})=>{
+  return (observer,enabled,{jd=2451545,mode='atlas',exposure=1,corona=false,camera,height=800,dpr=1}={})=>{
     const natural=mode==='natural'
     const distance=observer.length()
     const radius=distance>sun.r?Math.asin(sun.r/distance):0
@@ -112,6 +112,7 @@ export function sky(scene,invalidate=()=>{}){
     u.light.value.copy(observer).normalize().negate()
     u.solarChord.value=2*Math.sin(.5*radius)
     u.visibleSun.value=visible
+    u.corona.value=corona
     u.pixel.value=2/(Math.max(1,height)*(camera?.projectionMatrix.elements[5]||3.08))
     u.dpr.value=dpr
     u.atlas.value=natural?0:1

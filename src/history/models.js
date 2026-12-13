@@ -72,7 +72,16 @@ const diagrams=[
   },
   {
     ...basic,key:'capella',name:'Martianus Capella',date:'5th century',centre:'Earth',scale:spacing,wiki:wiki('Martianus_Capella'),options:bodies,
-    lines:['Mercury and Venus orbit the Sun. The Sun, Moon and outer planets orbit Earth.'],
+    lines:[
+      'Mercury and Venus orbit the Sun. The Sun, Moon and outer planets orbit Earth.',
+      'The Moon circles Earth each month. The Sun circles Earth each year.',
+      'Mercury’s small circle travels with the Sun as the Sun goes round Earth.',
+      'Venus orbits the moving Sun. The gold path shows the Sun’s annual journey round Earth.',
+      'The Sun orbits Earth, carrying Mercury and Venus with it.',
+      'Mars circles Earth on a larger orbit than the Sun.',
+      'Jupiter takes nearly twelve years to circle Earth. The Sun completes a circuit every year.',
+      'Saturn takes the longest route round Earth. One circuit takes almost thirty years.'
+    ],
     text:[
       'In book VIII of The Marriage of Philology and Mercury, Capella places the centres of the paths of Venus and Mercury at the Sun. This drawing shows the two solar circles nested inside each other.',
       'The text gives an arrangement of bodies. The spacing of the circles is illustrative and the animation uses rounded modern periods. Daily rotation is omitted.'
@@ -87,7 +96,7 @@ const diagrams=[
       lunar,
       'Two small circles at the end of Mercury’s arm move the planet back and forth along a straight line.',
       'Two small circles carry the centre of Venus’s large epicycle. The first arm stays parallel to the line of apsides.',
-      'Two epicycles change both the direction and the distance of the Sun.',
+      'The mean Sun travels steadily around Earth on the dashed blue circle. Two epicycles give the true Sun’s gold path.',
       'The first two epicycles replace Ptolemy’s equant. The third produces the loop of Mars.',
       'The final arm turns once a year, in step with the mean Sun.',
       'The two small inner circles change the speed of Saturn’s epicycle as seen from Earth.',
@@ -95,7 +104,7 @@ const diagrams=[
     ],
     text:[
       'Ibn al-Shāṭir, a timekeeper in Damascus, built a system of uniform rotations. The first two epicycles of each outer planet have radii in the ratio three to one. Venus has its own pair of radii. Mercury adds a Ṭūsī couple to change the length of its arm.',
-      'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. Their combined effect varies over the lunar month. The Sun uses a different pair of epicycles.',
+      'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. Their combined effect varies over the lunar month. The centre of the Sun’s first epicycle moves uniformly about Earth. This point is the mean Sun. The true Sun follows the gold path traced by the second epicycle.',
       'An epicycle can carry the centre of the next one. Al-Ṭūsī had already used extra epicycles to replace the equant in the 13th century. The Ṭūsī couple shows how a point can move along a straight line through two rotations.',
       'The Sun and Moon use the rates given by Roberts. The five planets use Almagest rates for comparison. The diagrams use illustrative directions of apogee with a slow drift. They leave out latitude.',
       scheme
@@ -103,22 +112,24 @@ const diagrams=[
     refs:[pair,['Owen Gingerich · Islamic astronomy','https://faculty.kfupm.edu.sa/phys/alshukri/PHYS215/Islamic_astronomy.htm'],['Kennedy and Roberts · The planetary theory of Ibn al-Shāṭir','https://doi.org/10.1086/348774'],comparison,['Victor Roberts · Solar and lunar theory (PDF)','https://www2.kenyon.edu/Depts/Math/Aydin/Teach/Fall21/128/PreCopernican.pdf#page=5'],linton]
   },
   {
-    ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',centre:'Earth',scale:spacing,scales:{1:proportions,9:'The five rings represent steps in the calculation. Only directions matter.'},wiki:wiki('Nilakantha_Somayaji'),options:['Whole system','Orbit ratios',...order,'Mars in four steps'],
+    ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',centre:'Earth',scale:spacing,scales:{1:proportions,9:'The five rings show steps in the calculation. Blue marks the mean Sun’s direction.'},wiki:wiki('Nilakantha_Somayaji'),options:['Whole system','Orbit ratios',...order,'Mars in four steps'],
     lines:[
-      'All five planets follow the mean Sun, a point that circles Earth at a steady rate. Each planet has its own correction to that motion.',
-      'The orbit sizes follow the distance ratios inferred from the Tantrasaṅgraha. The Moon’s circle is enlarged.',
-      'The small circle changes the Moon’s direction as the line of apsides turns.',
-      'Nīlakaṇṭha applied the first correction to Mercury’s own motion around the mean Sun.',
-      'The first correction changes the direction of Venus from the mean Sun. The second gives its direction from Earth.',
-      'The mean Sun moves steadily. The true Sun moves around it on a small correction circle.',
-      'The first correction depends on Mars’s distance along its orbit from its farthest point. The line back to Earth gives its apparent direction.',
-      'Each orbit has its own correction. Jupiter’s small circle changes radius as Jupiter moves.',
+      'The mean Sun circles Earth on the dashed blue path. It is the moving centre of five planetary circles. Gold marks the true Sun.',
+      'The five planetary circles share a moving centre, the mean Sun. It circles Earth along the dashed blue path.',
+      'The Moon circles Earth once a month. The mean Sun takes a year to follow the dashed blue path around Earth.',
+      'Mercury’s circle is centred on the mean Sun. The dashed blue path shows how that centre moves round Earth.',
+      'Venus circles the moving mean Sun. The line from Earth to Venus gives its direction in the sky.',
+      'The mean Sun follows the dashed blue circle at a steady rate. The true Sun follows the gold path, sometimes ahead and sometimes behind.',
+      'The mean Sun carries Mars’s circle around Earth. The line from Earth to Mars gives its direction in the sky.',
+      'Jupiter circles the moving mean Sun. The small correction circle changes radius as Jupiter moves.',
       'Saturn’s circle is centred on the mean Sun. The offset between the mean Sun and the true Sun changes during the year.',
       'Read outwards from the mean direction of Mars. Two half corrections guide two full ones. The final spoke points to Mars.'
     ],
     text:[
-      'Nīlakaṇṭha described this arrangement in his commentary on Āryabhaṭa. The Tantrasaṅgraha gives the revolution counts and the sizes of circles used to correct the motion.',
-      'The small circle gives the first correction, called manda. The line from Earth to the corrected planet gives the second change in direction, called śīghra. The second step uses the changing distance from the mean Sun.',
+      'Earth is fixed. The mean Sun is an imaginary point that travels at a steady rate round Earth once a year. The blue diamond marks this point. It serves as the moving centre for the five planetary circles. The Moon circles Earth directly.',
+      'The true Sun is where the model places the visible Sun. Its gold path lies close to the dashed blue circle. A small offset between the two positions changes the Sun’s apparent speed and distance from Earth. The inset magnifies the gap without changing the geometry.',
+      'This drawing follows Ramasubramanian, Srinivas and Sriram’s reading of Nīlakaṇṭha’s commentary on Āryabhaṭa. His Tantrasaṅgraha gives the rates and corrections.',
+      'The small circle on each planet’s path gives the first correction, called manda. The line from Earth to the corrected planet gives the second change in direction, called śīghra. The second step uses the changing distance from the mean Sun.',
       'The whole system shows the two-step geometry. The separate Mars diagram shows the four-step method in the text for the three outer planets. The first view compresses distances. Orbit ratios restores the planetary distance scale. We omit latitude.'
     ],refs:[['Ramasubramanian and Sriram · Tantrasaṅgraha, §§2.26–28 (PDF)','https://www.ms.uky.edu/~sohum/ma330/files/chennai_talks/Tantrasangraha%20%20-%20Ramasubramanian_Sriram%20%282011%29.pdf#page=167'],revised]
   },
@@ -158,11 +169,13 @@ const diagrams=[
     ],refs:[['Edward Worth Library · Brahe’s diagram of 1588','https://astronomy.edwardworthlibrary.ie/astronomy-and-astronomers/the-brahe-system/'],jpl,distances]
   },
   {
-    key:'kepler',name:'Kepler’s nested solids',date:'1596',centre:'Sun',scale:'The spheres follow the solids’ proportions. The globes mark each sphere.',wiki:wiki('Mysterium_Cosmographicum'),options:['All five solids'],
+    key:'kepler',name:'Kepler’s Platonic solids',date:'1596',centre:'Sun',scale:'The spheres follow the solids’ proportions. The globes mark each sphere.',wiki:wiki('Mysterium_Cosmographicum'),options:['All five solids'],
     speed:10,span:360,start:22,angle:true,
-    lines:['Kepler placed one regular solid between each pair of planetary spheres to explain the spacing of the six known planets.'],
+    lines:['Kepler fitted the five Platonic solids between six planetary spheres to explain the spacing of the planets.'],
     text:[
-      'In The Cosmographic Mystery, Johannes Kepler asked why there were six planets. Five convex regular solids exist, just enough to fill the gaps.',
+      'A Platonic solid is a convex shape whose faces are identical regular polygons. The same number of faces meet at every corner. Exactly five shapes meet these conditions.',
+      'In The Cosmographic Mystery, Johannes Kepler asked why there were six planets. The five gaps between their spheres gave him a place for each solid.',
+      'Starting at Saturn and moving inwards, Kepler placed the cube, tetrahedron, dodecahedron, icosahedron and octahedron. The corners of each solid touch the larger sphere. Its faces touch the smaller one.',
       'This idealisation uses spheres of zero thickness. Kepler allowed thickness to account for changes in planetary distance. The planet markers identify the spheres. The animation rotates the entire construction.',
       'The solids describe spacing, so they need no epicycles. The resulting proportions do not match the measured orbits.'
     ],refs:[['University of Michigan · The polyhedral hypothesis','https://www.early-astronomy-um.org/western_polyhedral.php'],['University of Oxford · The Cosmographic Mystery, 1596','https://www.cabinet.ox.ac.uk/node/242']]

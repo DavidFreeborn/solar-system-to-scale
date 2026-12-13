@@ -76,9 +76,9 @@ export function draw(ctx,width,height,state) {
     const scene=sceneFor(state,model)
     frame(scene.extent,scene.centre)
     if(state.orbits!==false){
-      for(const circle of scene.rings)ring(circle.centre,circle.radius,circle.color,1,'',circle.dashed?[3,3]:[])
-      for(const p of scene.paths)line(p.points,p.color,1,p.dashed?[4,4]:[],p.fill)
-      for(const p of scene.joints)joint(p.position,p.name,p.color)
+      for(const circle of scene.rings)ring(circle.centre,circle.radius,circle.color,circle.solar?1.7:1,'',circle.dashed?[3,3]:[])
+      for(const p of scene.paths)line(p.points,p.color,p.solar?1.7:1,p.dashed?[4,4]:[],p.fill)
+      for(const p of scene.joints)if(!p.meanSun)joint(p.position,p.name,p.color)
     }
     for(const s of scene.shells||[])ring(O,s.radius,s.color+'80')
     for(const {vertices,faces,color} of scene.solids||[]){
@@ -86,7 +86,23 @@ export function draw(ctx,width,height,state) {
       const points=vertices.map(([x,y,z])=>[x*Math.cos(a)+z*Math.sin(a),y*Math.cos(b)-(z*Math.cos(a)-x*Math.sin(a))*Math.sin(b)])
       for(const f of faces)line([...f.ids,f.ids[0]].map(i=>points[i]),color+'88')
     }
-    for(const b of scene.bodies)bead(b.position,b.name,b.color,b.size||5)
+    for(const b of scene.bodies){
+      let size=b.size||5
+      if(b.name==='Sun'&&state.orbits!==false&&scene.solarComparison){
+        const [x,y]=screen(b.position),[u,v]=screen(scene.solarComparison.marker.position)
+        size=Math.min(size,Math.max(1.5,Math.hypot(x-u,y-v)*.38))
+      }
+      bead(b.position,b.caption||b.name,b.color,size)
+    }
+    if(state.orbits!==false){
+      for(const p of scene.joints)if(p.meanSun){
+        const [x,y]=screen(p.position)
+        disc([x,y],3.3,p.color,1.4)
+        name(p.position,p.name,p.color,3,-1)
+      }
+      for(const c of scene.rings)if(c.solar&&c.name)name(offset(c.centre,c.radius,2.41),c.name,c.color,2,-1)
+      for(const p of scene.paths)if(p.solar&&p.name&&p.points.length)name(p.points[Math.floor(p.points.length*.38)],p.name,p.color,2,-1)
+    }
   }
   if(labels) placeNames(ctx,names,blocked,width,height,path)
   ctx.restore()

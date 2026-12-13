@@ -151,3 +151,65 @@ test('The historical clock uses the shared speeds and tracks fractions of days',
   assert.deepEqual(elapsedTime(15+1/86400),['Day 15','00:00:01'])
   assert.deepEqual(elapsedTime(-.75),['Day −1','06:00:00'])
 })
+
+import {solarWindow} from '../src/history/cosmos-detail.js'
+
+test('The magnifier for the two Suns follows the projected separation and respects Orbits',()=>{
+  const model=models.find(m=>m.key==='nilakantha')
+  for(const [w,h] of [[390,550],[1120,535]])for(const v of [-837,0,220,545]){
+    const state={key:model.key,value:v,mode:0,azimuth:.4,tilt:.27}
+    const data=sceneFor(state,model)
+    const {project,unit}=viewpoint(new T.PerspectiveCamera(),w,h,data,state)
+    const sizes=symbolLayout(data,project,unit,w,h)
+    const hits=data.bodies.map(b=>({...b,...project(b.position,sizes.get(b))}))
+    const lens=solarWindow(data,state,w,h,project,hits)
+    assert.equal(lens.owner,'Sun')
+    const sun=hits.find(h=>h.name==='Sun'),mean=project(data.solarComparison.marker.position)
+    const [x,y,u,b]=lens.box
+    assert.ok(x>=0&&y>=0&&u<=w&&b<=h)
+    close(lens.factor*Math.hypot(sun.x-mean.x,sun.y-mean.y),.39*(b-y))
+    assert.equal(solarWindow(data,{...state,orbits:false},w,h,project,hits),undefined)
+  }
+})
+
+test('Names, paths and mean positions render through the shared historical scene adapter',t=>{
+  const old=globalThis.window
+  globalThis.window={devicePixelRatio:1}
+  t.after(()=>{if(old)globalThis.window=old;else delete globalThis.window})
+  const width=1010,height=505
+  const seen=[]
+  const canvas={width,height,clientWidth:width,clientHeight:height}
+  const ctx=new Proxy({canvas,measureText:s=>({width:7*s.length}),fillText:s=>seen.push(s)},{get:(o,k)=>o[k]||(()=>{})})
+  const renderer={getPixelRatio:()=>1,domElement:{width,height,parentNode:{insertBefore(){}}},render(){}}
+  const host={renderer,scene:new T.Scene(),universe:{request(){}},background(){}}
+  const viewer=createCosmos({appendChild(){}},{getContext:()=>ctx},()=>{},host)
+  try{
+    for(const [w,h] of [[1010,505],[390,530],[320,245]])for(const key of ['tycho','eudoxus','ptolemy','nilakantha','ibn','capella']){
+      Object.assign(canvas,{width:w,height:h,clientWidth:w,clientHeight:h})
+      Object.assign(renderer.domElement,{width:w,height:h})
+      const model=models.find(m=>m.key===key)
+      for(const [mode,label] of model.options.entries()){
+        if(model.flatModes?.includes(mode)||/shells|steps/.test(label))continue
+        const state={key,value:model.start,mode,tilt:key==='eudoxus'?.38:.27}
+        seen.length=0
+        viewer.render(sceneFor(state,model),state)
+        assert.ok(seen.some(s=>s.includes('Sun’s orbit')),[w,key,label].join(' '))
+      }
+      const state={key,value:model.start,mode:0,tilt:.27}
+      const data=sceneFor(state,model)
+      seen.length=0
+      const hits=viewer.render(data,state)
+      if(data.solarComparison){
+        assert.ok(hits.meanSun?.label)
+        assert.ok(seen.includes('True Sun'))
+        assert.ok(seen.includes('True Sun’s orbit'),key)
+      }else assert.ok(seen.includes('Sun’s orbit'),key)
+      seen.length=0
+      viewer.render(data,{...state,orbits:false})
+      assert.ok(!seen.some(s=>s.includes('Sun’s orbit')))
+      seen.length=0
+      viewer.render(data,{...state,labels:false})
+      assert.ok(!seen.some(s=>s.includes('Sun')))
+    }
+  }finally{viewer.dispose()}
+})
