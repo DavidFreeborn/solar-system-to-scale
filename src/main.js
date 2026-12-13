@@ -208,6 +208,12 @@ $('#calendar form').onsubmit=e=>{
 el('now').onclick=()=>{speed=1;sign=1;run=true;auto=false;setDate(toJD(Date.now()))}
 el('reverse').onclick=()=>{sign*=-1;refresh();close()}
 const categories=['Eclipses','Transits','Missions','Flybys','Comets']
+function eventDate(date){
+  const t=document.createElement('time')
+  t.dateTime=date+'Z'
+  t.textContent=dateFmt.format(new Date(t.dateTime))
+  return t
+}
 for(const [index,[name,list]] of events.entries()){
   const h=document.createElement('h3')
   h.textContent=name;el('momentsList').append(h)
@@ -221,9 +227,8 @@ for(const [index,[name,list]] of events.entries()){
   el('eventSections').append(tab)
   for(const row of list){
     const [key,title,date]=row
-    const b=document.createElement('button'),t=document.createElement('time')
-    b.id=key;b.textContent=title;t.dateTime=date+'Z';t.textContent=dateFmt.format(new Date(date+'Z'))
-    b.append(t);b.onclick=()=>moment(row)
+    const b=document.createElement('button')
+    b.id=key;b.append(title,eventDate(date));b.onclick=()=>moment(row)
     el('momentsList').append(b)
   }
 }
@@ -252,7 +257,10 @@ function moment(row,record=true,key){
   event=p
   setMission(!!p.journey)
   p.eclipse=row[3]==='earth'||row[3]==='moon'
-  el('eventName').textContent=p.title
+  const heading=el('eventName')
+  heading.textContent=p.title
+  // Keep the event date fixed as the clock moves. Flights can span many years.
+  if(!p.journey)heading.append(' ',eventDate(row[2]))
   el('caption').hidden=true
   el('eventBar').hidden=el('eventTime').hidden=false
   el('app').classList.add('event')

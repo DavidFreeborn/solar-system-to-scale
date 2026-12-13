@@ -447,6 +447,7 @@ dt,#note{color:var(--soft)}
   gap:20px;padding:12px var(--pad);background:#0b111b;border-bottom:1px solid #263244
 }
 #eventBar #eventName{max-width:none;font:normal clamp(24px,2vw,32px)/1.06 var(--tool-serif);color:var(--ink);text-shadow:none}
+#eventName time{margin-inline-start:.22em;white-space:nowrap;font-size:.76em;color:var(--soft)}
 #eventNote{margin:4px 0 0;color:var(--soft);font-size:14px;line-height:1.35}
 #eventViews,#eventSections{display:flex;align-items:stretch;gap:clamp(12px,1.6vw,28px)}
 #eventViews button,#eventSections button{color:#c5d0e0;border-bottom:2px solid transparent;line-height:1.12;min-height:42px}
@@ -481,6 +482,7 @@ dt,#note{color:var(--soft)}
   #eventSections button{min-height:32px}
   .mission #eventViews{gap:5px}
   .mission #eventViews button,#flightStages{font-size:12px}
+  .mission #eventViews button{min-width:min-content}
 }
 @media(max-height:540px){
   #flightStats{top:10px;font-size:12px}

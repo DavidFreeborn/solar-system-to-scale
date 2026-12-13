@@ -10,7 +10,7 @@ const pass=(key,id,instant,hours,speed,note,label=byId[id].name)=>{
   return {key,id,label,speed,note,range:[t-hours*hour,t+hours*hour],closest:t}
 }
 const moonFlight={
-  id:'apollo11',title:'Apollo 11 to the Moon and back',speed:18000,
+  id:'apollo11',title:'Apollo 11 to the Moon',speed:18000,
   note:'The gold line follows Columbia. Eagle separates for the landing while Columbia circles the Moon.',
   bodies:['earth','moon'],range:[apolloTimes[0],apolloTimes.at(-1)],
   stages:[
@@ -27,7 +27,7 @@ const moonFlight={
   ]
 }
 const voyages=[
-  {id:'voyager2',title:'Voyager 2 and the four giant planets',speed:8640000,end:'1989-08-28T00:00',
+  {id:'voyager2',title:'Voyager 2 to Neptune',speed:8640000,end:'1989-08-28T00:00',
     note:'Jupiter, Saturn and Uranus each bend the path towards the next planet. Neptune turns Voyager south.',
     bodies:['sun','earth','jupiter','saturn','uranus','neptune'],
     stages:[
@@ -36,7 +36,7 @@ const voyages=[
       pass('uranus','uranus','1986-01-24T17:59',4,600,'The turn at Uranus sets the course for Neptune, more than three years away.'),
       pass('neptune','neptune','1989-08-25T03:56',1.7,600,'The probe passes over Neptune’s north pole. Gravity bends its path south towards Triton.')
     ]},
-  {id:'cassini',title:'Cassini’s four gravity assists',speed:8640000,end:'2004-07-02T00:00',
+  {id:'cassini',title:'Cassini to Saturn',speed:8640000,end:'2004-07-02T00:00',
     note:'Two passes by Venus, one by Earth and one by Jupiter give Cassini enough speed to reach Saturn.',
     bodies:['sun','venus','earth','jupiter','saturn'],
     stages:[
@@ -46,18 +46,18 @@ const voyages=[
       pass('jupiter','jupiter','2000-12-30T10:04',360,36000,'Even at nearly ten million kilometres, Jupiter bends Cassini’s path towards Saturn.'),
       pass('saturn','saturn','2004-07-01T02:38',2,600,'Cassini brakes to enter orbit around Saturn.','Saturn arrival')
     ]},
-  {id:'ulysses',title:'Ulysses over the Sun’s poles',speed:2592000,end:'1996-01-01T00:00',
+  {id:'ulysses',title:'Ulysses to the solar poles',speed:2592000,end:'1996-01-01T00:00',
     note:'Jupiter’s gravity tips the orbit out of the plane of the planets. Ulysses passes first below the Sun, then above it.',
     bodies:['sun','earth','jupiter'],
     stages:[pass('jupiter','jupiter','1992-02-08T12:01',14,1800,'Jupiter sends Ulysses steeply south of the plane of Earth’s orbit.')]},
-  {id:'horizons',title:'New Horizons races to Pluto',speed:8640000,end:'2015-08-01T00:00',
+  {id:'horizons',title:'New Horizons to Pluto',speed:8640000,end:'2015-08-01T00:00',
     note:'A boost from Jupiter cuts about three years off the journey to Pluto.',
     bodies:['sun','earth','jupiter','pluto'],
     stages:[
       pass('jupiter','jupiter','2007-02-28T05:44',100,18000,'New Horizons gains about 4 km/s relative to the Sun during this encounter.'),
       pass('pluto','pluto','2015-07-14T11:49',.85,60,'After more than nine years in flight, New Horizons sweeps past Pluto in minutes.')
     ]},
-  {id:'parker',title:'Parker Solar Probe’s journey inwards',speed:2592000,end:'2024-12-26T00:00',
+  {id:'parker',title:'Parker Solar Probe to the Sun',speed:2592000,end:'2024-12-26T00:00',
     note:'Seven Venus flybys reduce the probe’s orbital energy. Each new orbit brings it closer to the Sun.',
     bodies:['sun','venus','earth'],
     stages:[...['2018-10-03T08:44','2019-12-26T18:15','2020-07-11T03:24','2021-02-20T20:06','2021-10-16T09:31','2023-08-21T12:03','2024-11-06T18:44']
