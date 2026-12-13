@@ -31,9 +31,30 @@ export function unpackBelts(buffer) {
     params[4*k+2]=e
     params[4*k+3]=k<main?0:k<main+trojans?1:2
   }
-  return {A,B,params,epoch}
+  return {A,B,params,epoch,main,trojans}
 }
 
+// Local degree-five Lagrange interpolation of the stored heliocentric
+// positions. Each evaluation needs six epochs for all 1,600 points.
+export function trojanTable(buffer,count){
+  const header=new DataView(buffer),frames=header.getUint32(8,true)
+  if(header.getUint32(0,false)!==0x544a4e31||header.getUint32(4,true)!==count||buffer.byteLength!==24+frames*count*6)throw Error('Invalid Trojan data')
+  const start=header.getFloat64(16,true),step=header.getUint32(12,true)
+  const p=new Int16Array(buffer,24),stride=count*3,weights=new Float64Array(6)
+  return (t,out,offset=0)=>{
+    const u=(t-start)/step,i=Math.max(0,Math.min(frames-6,Math.floor(u)-2))
+    for(let k=0;k<6;k++){
+      let w=1/4096
+      for(let j=0;j<6;j++)if(k!==j)w*=(u-i-j)/(k-j)
+      weights[k]=w
+    }
+    for(let q=0;q<stride;q++){
+      let x=0
+      for(let j=0;j<6;j++)x+=p[(i+j)*stride+q]*weights[j]
+      out[offset+q]=x
+    }
+  }
+}
 const vertexShader=`
   #include <common>
   #include <logdepthbuf_pars_vertex>
@@ -48,10 +69,11 @@ const vertexShader=`
     float E=M+.85*e*sign(M);
     for(int i=0;i<6;++i) E-=(E-e*sin(E)-M)/(1.-e*cos(E));
     vec3 heliocentric=position*(cos(E)-e)+minorAxis*sin(E);
+    if(orbit.w==1.)heliocentric=position;
     gl_Position=projectionMatrix*modelViewMatrix*vec4((heliocentric-eye)*scaleAU,1.);
     #include <logdepthbuf_vertex>
     ink=orbit.w<.5?vec4(.86,.74,.57,strength.x):
-        orbit.w<1.5?vec4(1.,.79,.54,strength.y):vec4(.63,.82,.95,strength.z);
+        orbit.w<1.5?vec4(.49,.91,.78,strength.y):vec4(.63,.82,.95,strength.z);
     gl_PointSize=max(1.0,dpi*(orbit.w<.5?1.65:2.15));
   }
 `
@@ -82,11 +104,12 @@ function makeLayer(data){
 }
 
 export function population(scene,invalidate) {
-  let layer=null, requested=false
+  let layer=null,requested=false,propagate,loading=false,previous
   return (cam,jd,on)=>{
     const d=cam.dist/AU
     if(layer)layer.visible=false
-    if(!on || d<.35 || d>930)return
+    const mode=typeof on==='object'?on:{main:on,trojans:on,outer:on}
+    if(!(mode.main||mode.trojans||mode.outer)||d<.35 || d>930)return
     if(!layer) {
       if(!requested){
         requested=true
@@ -95,12 +118,27 @@ export function population(scene,invalidate) {
           return r.arrayBuffer()
         }).then(buffer=>{
           layer=makeLayer(unpackBelts(buffer))
+          layer.userData.start=new DataView(buffer).getUint32(4,true)*3
           layer.visible=false
           scene.add(layer)
           invalidate()
         }).catch(error=>console.warn('Belts and Trojans',error))
       }
       return
+    }
+    if(mode.trojans&&!propagate&&!loading){
+      loading=true
+      fetch('./assets/minor/trojans.bin').then(r=>{
+        if(!r.ok)throw Error('Trojan tracks unavailable')
+        return r.arrayBuffer()
+      }).then(bytes=>{propagate=trojanTable(bytes,1600);invalidate()}).catch(e=>console.warn('Trojans',e))
+    }
+    if(propagate&&mode.trojans&&jd!==previous){
+      const a=layer.geometry.attributes.position
+      propagate(dynamicalDays(jd),a.array,layer.userData.start)
+      a.clearUpdateRanges()
+      a.addUpdateRange(layer.userData.start,4800)
+      a.needsUpdate=true;previous=jd
     }
     layer.visible=true
     const u=layer.material.uniforms
@@ -112,8 +150,9 @@ export function population(scene,invalidate) {
     // Suppress overplotting as the inner system shrinks to a single patch.
     const mobile=Math.min(1,cam.focal/1120)
     u.strength.value.set(
-      .52*smooth(.35,1.7)*Math.min(1,24*mobile/d)*(1-smooth(85,170)),
-      .69*smooth(.6,2)*Math.min(1,66*mobile/d)*(1-smooth(120,230)),
-      .72*smooth(6,30)*Math.min(1,330*mobile/d)*(1-smooth(640,930)))
+      Number(mode.main)*.48*smooth(.35,1.7)*Math.min(1,24*mobile/d)*(1-smooth(85,170)),
+      Number(!!propagate&&mode.trojans)*.72*smooth(.6,2)*Math.min(1,66*mobile/d)*(1-smooth(120,230)),
+      Number(mode.outer)*.56*smooth(6,30)*Math.min(1,330*mobile/d)*(1-smooth(640,930)))
+    return u.strength.value
   }
 }

@@ -161,3 +161,58 @@ test('Every historical diagram is sourced and draws finite coordinates in all it
     }
   }
 })
+
+import { classicalPlanet, lunar, indian, sceneFor } from '../src/history/systems.js'
+
+test('All seven planetary systems show the Sun, Earth, Moon and five visible planets simultaneously',()=>{
+  for(const key of ['ptolemy','ibn','tycho','capella','copernicus','nilakantha','ellipse']){
+    const model=models.find(m=>m.key===key)
+    const combined=sceneFor({key,value:model.start,mode:0},model)
+    assert.deepEqual(combined.bodies.map(b=>b.name).sort(),['Earth','Jupiter','Mars','Mercury','Moon','Saturn','Sun','Venus'])
+    for(const mode of model.options.keys())for(const t of [-850,0,23.4,1405]){
+      const scene=sceneFor({key,mode,value:t},model)
+      assert.ok(scene.bodies.length>=2)
+      assert.ok(scene.extent>0)
+      for(const b of scene.bodies)assert.ok(b.position.every(Number.isFinite))
+      for(const r of scene.rings)assert.ok(r.radius>0&&r.centre.every(Number.isFinite))
+      for(const p of scene.paths)assert.ok(p.points.flat().every(Number.isFinite))
+    }
+  }
+})
+
+test('Ptolemy uses a rotating centre for Mercury and a separate equant for every planet',()=>{
+  for(let d=0;d<365;d+=17)for(let i=0;i<5;i++){
+    const {carrier,body,centre,equant,r,e,u,v,crank}=classicalPlanet('ptolemy',i,d)
+    close(distance(centre,carrier),60)
+    equalDirection(azimuth(carrier,equant),u)
+    close(distance(carrier,body),r)
+    equalDirection(azimuth(body,carrier),v)
+    close(distance(equant),i===0?e:2*e)
+    if(i===0)close(distance(centre,crank),3)
+    const m=lunar('ptolemy',d)
+    close(distance(m.centre,m.carrier),49+41/60)
+    close(distance(m.carrier,m.moon),5.25)
+  }
+})
+
+test('Ibn al-Shāṭir combines three epicycles and adds a straight-line correction for Mercury',()=>{
+  for(let i=0;i<5;i++){
+    const {first,second,carrier,pair,base,e,v}=classicalPlanet('ibn',i,97)
+    close(distance(first),60)
+    close(distance(first,second),[4+5/60,1+41/60][i]??1.5*e)
+    close(distance(second,carrier),[55/60,26/60][i]??.5*e)
+    if(i===0){
+      close(distance(base,pair.pivot),.55)
+      close(distance(pair.pivot,pair.end),.55)
+      close((pair.end[1]-base[1])*Math.cos(v)-(pair.end[0]-base[0])*Math.sin(v),0)
+    }
+  }
+})
+
+test('All five Indian correction radii track the changing planetary distance',()=>{
+  for(let i=0;i<5;i++)for(let t=0;t<500;t+=13){
+    const {mean,corrected,K,q}=indian(t,i)
+    close(distance(corrected),K)
+    close(distance(corrected,mean),K*q)
+  }
+})

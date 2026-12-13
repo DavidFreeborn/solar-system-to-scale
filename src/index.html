@@ -17,8 +17,8 @@
 <style id="tool-shell">@font-face{font-family:"EB Garamond";font-style:normal;font-weight:400 800;font-display:swap;src:url(assets/serif.woff2) format("woff2")}
 TOOL_SHELL
 </style>
-<link rel="stylesheet" href="solar.css?v=2">
-<script defer src="solar.js?v=2"></script>
+<link rel="stylesheet" href="solar.css?v=3">
+<script defer src="solar.js?v=3"></script>
 </head>
 <body class="tool-page">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -38,11 +38,11 @@ TOOL_SHELL
   <nav class="tool-navigation" aria-label="Interactive tools"><a href="https://www.davidpeterwallisfreeborn.com/fun/" title="Back to Interactive Tools">← Back to Interactive Tools</a></nav>
   <h1>The Grand Orrery</h1>
   <div class="actions">
-    <button id="overview" title="All eight planets (Home)"><svg><use href="#orbit"/></svg>Overview</button>
+    <button id="overview" title="All eight planets (Home)"><svg><use href="#orbit"/></svg>Solar System</button>
     <button id="find" title="Find a planet, moon or spacecraft (/)"><svg><use href="#lens"/></svg>Find</button>
     <button id="events">Events</button>
     <button id="models" title="Historical models">Models</button>
-    <button id="options" aria-label="View settings" title="View settings"><svg><use href="#sliders"/></svg>View</button>
+    <button id="fromHere" title="Look from one object towards another">Look from…</button>
     <button id="fullscreen" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
   </div>
 </header>
@@ -50,11 +50,17 @@ TOOL_SHELL
   <canvas id="space" tabindex="0" aria-label="Rotate with the arrow keys, zoom with plus and minus, or press slash to find an object." aria-describedby="reading"></canvas>
   <div id="labels"></div>
   <div id="tools" aria-label="Display">
-    <button id="labelToggle" aria-pressed="true">Labels</button>
-    <button id="moonToggle" title="Keep moon labels when zooming out" aria-pressed="false">Pin moons</button>
-    <button id="pathToggle" aria-pressed="true">Orbits</button>
-    <button id="natural" aria-pressed="false" title="Hide the map overlays and adjust the sky to the sunlight">Natural view</button>
+    <button id="labelToggle" aria-pressed="true" title="Show or hide names (L)">Names</button>
+    <button id="pathToggle" aria-pressed="true" title="Show or hide orbits (O)">Orbits</button>
+    <button id="options" title="Choose objects, names and orbits" aria-expanded="false" aria-controls="view"><svg><use href="#sliders"/></svg>Layers</button>
+    <button id="natural" aria-pressed="false" title="Hide all map guides and adjust the sky to the sunlight (N)">Hide guides</button>
   </div>
+  <button id="legend" hidden aria-label="Identify the points on this map"></button>
+  <aside id="magnifier" hidden aria-label="Magnified moon system">
+    <div><button id="enterSystem"></button><button id="closeInset" aria-label="Close moon view"><svg><use href="#close"/></svg></button></div>
+    <canvas id="moonMap"></canvas>
+    <div id="moonTargets"></div>
+  </aside>
   <div id="caption">
     <div class="name"><h2 id="title" aria-live="polite"></h2><button id="details" aria-label="Object details" title="Object details"><svg><use href="#info"/></svg></button><button id="release" title="Look around freely (Esc)" aria-label="Deselect and look around"><svg><use href="#close"/></svg></button></div>
     <div id="measure"></div>
@@ -65,6 +71,7 @@ TOOL_SHELL
     <button id="plus" title="Zoom in (+)" aria-label="Zoom in">+</button>
     <button id="fitView" title="Centre and fit the view (F)" aria-label="Centre and fit the view"><svg><use href="#fit"/></svg></button>
     <button id="minus" title="Zoom out (−)" aria-label="Zoom out">−</button>
+    <button id="home" title="Show the whole Solar System (Home)" aria-label="Show the whole Solar System"><svg><use href="#orbit"/></svg></button>
   </div>
   <div id="scale" title="Scale in the plane through the centre of the view"><span></span><div></div></div>
   <button id="message" aria-live="polite" disabled>Loading the Solar System…</button>
@@ -87,24 +94,31 @@ TOOL_SHELL
   <input type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" id="query">
   <div id="results"></div>
 </dialog>
-<dialog id="view"><div class="heading"><h2>View settings</h2><button class="close" aria-label="Close"></button></div>
-  <button id="fromHere">Look from one object to another <span>›</span></button>
+<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button class="close" aria-label="Close"></button></div>
   <table aria-label="Map layers">
-    <thead><tr><th></th><th>Labels</th><th>Orbits</th></tr></thead>
+    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr></thead>
     <tbody id="layers"></tbody>
-    <tfoot><tr><th>Show overlays</th>
-    <td><input type="checkbox" checked id="names" aria-label="Show labels"></td>
-    <td><input type="checkbox" checked id="lines" aria-label="Show paths"></td></tr></tfoot>
   </table>
-  <label><input type="checkbox" id="wide">Keep moon names when zooming out</label>
   <label><input type="checkbox" checked id="highlight">Highlight the selected orbit</label>
-  <label><input type="checkbox" checked id="belts">Belts and Trojan asteroids</label>
+  <h3>Small objects</h3>
+  <label><input type="checkbox" checked id="belts"><i class="dot main"></i>Main asteroid belt</label>
+  <label><input type="checkbox" checked id="trojans"><i class="dot trojans"></i>Jupiter’s Trojans</label>
+  <label><input type="checkbox" checked id="beyond"><i class="dot outer"></i>Beyond Neptune</label>
   <h3>Light and sky</h3>
+  <label><input type="checkbox" id="fill">Light the night side</label>
   <label><input type="checkbox" checked id="stars">Stars and Milky Way</label>
   <label for="exposure">Sky brightness<input type="range" min="-3" max="3" value="0" step=".25" id="exposure"></label>
-  <label><input type="checkbox" id="fill">Light the night side</label>
-  <button id="reset">Reset view and time</button>
-  <button class="openMethods">Model and methodology</button>
+  <div class="layerLinks"><button id="reset">Reset</button><button class="openMethods">Model and methodology</button></div>
+</dialog>
+<dialog id="key"><div class="heading"><h2>Points on the map</h2><button class="close" aria-label="Close"></button></div>
+  <p>Each coloured point marks one catalogued object. The points are enlarged so you can see where the objects gather.</p>
+  <h3><i class="dot main"></i>Main belt</h3>
+  <p>The map shows a sample of 13,991 asteroids between Mars and Jupiter. Choose the belt to find Ceres, Vesta, Pallas and other named objects.</p>
+  <h3><i class="dot trojans"></i>Jupiter’s Trojans</h3>
+  <p>The 1,600 Trojans shown here take about as long as Jupiter to orbit the Sun. One group travels roughly 60° ahead of Jupiter and the other 60° behind. As Jupiter moves, both groups travel with it.</p>
+  <h3><i class="dot outer"></i>Beyond Neptune</h3>
+  <p>The blue points show 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
+  <div class="row" id="keyLinks"></div>
 </dialog>
 <dialog id="observer"><div class="heading"><h2>Line of sight</h2><button class="close" aria-label="Close"></button></div>
   <form>

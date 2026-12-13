@@ -1,109 +1,93 @@
 const el=id=>document.getElementById(id)
-const groups={planet:'Sun and planets',moon:'Moons',minor:'Small bodies',craft:'Spacecraft'}
-export function layers(invalidate){
+const groups={planet:'Planets',moon:'Moons',satellite:'Earth satellites',probe:'Space probes',asteroid:'Asteroids',comet:'Comets'}
+const presets={planet:'system',satellite:'satellites',probe:'probes',asteroid:'belt',comet:'comets'}
+export function layers(invalidate,visit){
   let natural=false,observer=false
-  const changed=new Set()
-  const master=[el('names'),el('lines')]
   const quick=[el('labelToggle'),el('pathToggle')]
-  const rows=[{},{}]
+  const states=[true,true]
+  const columns=[{},{}],custom=new Set()
   const sync=()=>{
-    for(const [i,b] of quick.entries()){
+    quick.forEach((b,i)=>{
       b.hidden=i===1&&observer
-      if(i===1)for(const box of [master[1],...Object.values(rows[1])])box.disabled=observer
-      const enabled=!natural&&master[i].checked&&Object.values(rows[i]).some(c=>c.checked)
-      b.setAttribute('aria-pressed',enabled)
-    }
-    el('moonToggle').setAttribute('aria-pressed',!natural&&master[0].checked&&rows[0].moon.checked&&el('wide').checked)
+      b.setAttribute('aria-pressed',!natural&&states[i]&&Object.values(columns[i]).some(c=>c.wanted))
+      for(const c of Object.values(columns[i])){
+        c.disabled=i===1&&observer
+        c.checked=c.wanted&&!natural&&states[i]&&!c.disabled
+      }
+    })
     el('natural').setAttribute('aria-pressed',natural)
+    el('natural').textContent=natural?'Show guides':'Hide guides'
+    el('natural').title=natural?'Restore map labels, paths and markers (N)':'Hide the map and adjust the sky to sunlight (N)'
     invalidate()
   }
-  const setNatural=value=>{
-    natural=value
-    sync()
-  }
+  function setNatural(value){natural=value;sync()}
   for(const [id,title] of Object.entries(groups)){
-    const row=document.createElement('tr')
-    row.innerHTML='<th scope="row">'+title+'</th>'
-    master.forEach((m,i)=>{
+    const row=document.createElement('tr'),th=document.createElement('th')
+    const link=document.createElement('button')
+    th.scope='row';link.textContent=title;link.className='layerVisit'
+    link.onclick=()=>visit(presets[id]||'nearby')
+    if(id==='satellite'){
+      const small=document.createElement('small')
+      small.textContent='Dec 2026';link.append(small)
+    }
+    th.append(link);row.append(th)
+    columns.forEach((group,i)=>{
       const td=document.createElement('td'),label=document.createElement('label'),c=document.createElement('input')
-      c.type='checkbox';c.id=m.id+'-'+id;c.checked=['planet','moon'].includes(id)
-      c.setAttribute('aria-label',title+' '+(i?'paths':'labels'))
+      c.type='checkbox';c.id=(i?'lines-':'names-')+id
+      c.wanted=true
+      c.setAttribute('aria-label',title+(i?' orbits':' names'))
       c.onchange=()=>{
+        if(natural)states[1-i]=false
+        if(!states[i]||natural)for(const other of Object.values(group))other.wanted=false
         natural=false
-        const key=i+id
-        changed.add(key)
-        const states=Object.values(rows[i]).map(x=>x.checked)
-        m.checked=states.some(Boolean)
-        m.indeterminate=m.checked&&!states.every(Boolean)
+        custom.add(i+id)
+        c.wanted=c.checked
+        states[i]=Object.values(group).some(b=>b.wanted)
         sync()
       }
-      rows[i][id]=c
-      label.append(c);td.append(label);row.append(td)
+      group[id]=c;label.append(c);td.append(label);row.append(td)
     })
     el('layers').append(row)
   }
-  for(const [i,m] of master.entries()){
-    m.onchange=()=>{
-      natural=false
-      for(const [id,c] of Object.entries(rows[i])){c.checked=m.checked;changed.add(i+id)}
+  quick.forEach((b,i)=>{
+    b.onclick=()=>{
+      const show=b.getAttribute('aria-pressed')!=='true'
+      if(natural)states[1-i]=false
+      natural=false;states[i]=show
+      if(show&&!Object.values(columns[i]).some(c=>c.wanted))for(const c of Object.values(columns[i]))c.wanted=true
       sync()
     }
-    quick[i].onclick=()=>{
-      const enable=natural||!m.checked
-      if(natural)master[1-i].checked=false
-      natural=false
-      if(enable){
-        m.checked=true
-        if(!Object.values(rows[i]).some(c=>c.checked))m.onchange()
-      }else m.checked=false
-      m.indeterminate=m.checked&&Object.values(rows[i]).some(c=>!c.checked)
-      sync()
-    }
-  }
-  el('natural').onclick=()=>setNatural(!natural)
-  el('moonToggle').onclick=()=>{
-    const on=el('moonToggle').getAttribute('aria-pressed')==='true'
-    el('wide').checked=!on
-    el('wide').onchange()
-  }
-  el('wide').onchange=()=>{
-    if(el('wide').checked){
-      rows[0].moon.checked=true
-      rows[0].moon.onchange()
-    }
-    sync()
-  }
-  for(const id of ['highlight','stars','fill','belts','exposure']){
+  })
+  const sky=['stars','exposure','fill']
+  for(const id of ['highlight','belts','trojans','beyond',...sky]){
     el(id).oninput=()=>{
-      if(id==='fill'||id==='belts'||id==='highlight')natural=false
+      if(id!=='stars'&&id!=='exposure')natural=false
       delete el(id).dataset.temporary
       sync()
     }
   }
-  const read=i=>{
-    const layer=Object.fromEntries(Object.entries(rows[i]).map(([k,c])=>[k,c.checked]))
-    return {...layer,on:master[i].checked&&!natural,wide:el('wide').checked,
-      highlight:el('highlight').checked,allMinor:layer.minor,allCraft:layer.craft}
+  function read(i){
+    const values=Object.fromEntries(Object.entries(columns[i]).map(([k,c])=>[k,c.checked]))
+    return {...values,on:states[i]&&!natural,highlight:el('highlight').checked,explicit:k=>custom.has(i+k)}
   }
   function show(i,group){
-    natural=false
-    rows[i][group].checked=true
-    master[i].checked=true
+    natural=false;states[i]=true
+    columns[i][group].wanted=true
     sync()
   }
   function reset(){
-    changed.clear()
-    for(const m of master){m.checked=true;m.indeterminate=false}
-    for(const columns of rows)for(const [id,c] of Object.entries(columns))c.checked=['planet','moon'].includes(id)
-    for(const k of ['highlight','stars','belts'])el(k).checked=true
-    for(const k of ['fill','wide'])el(k).checked=false
+    custom.clear();natural=false;states.fill(true)
+    for(const k of ['highlight','stars','belts','trojans','beyond'])el(k).checked=true
+    el('fill').checked=false
     el('exposure').value='0'
-    sync()
+    setContext('earth')
   }
   function setContext(key){
-    const extra=key==='belt'||key==='outer'?'minor':key==='satellites'||key==='probes'?'craft':''
-    for(const [i,column] of rows.entries())for(const group of ['minor','craft']){
-      if(!changed.has(i+group))column[group].checked=extra===group
+    for(const [i,c] of columns.entries())for(const id in c){
+      if(custom.has(i+id))continue
+      c[id].wanted=id==='planet'||id==='moon'||id==='satellite'||
+        id==='asteroid'&&key==='belt'||id==='probe'&&(key==='probes'||key==='outer')||
+        id==='comet'&&(key==='comets'||i===0&&['inner','belt','system'].includes(key))
     }
     sync()
   }

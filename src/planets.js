@@ -180,7 +180,7 @@ function smallPosition(p, t) {
 }
 
 let lastT, sun
-function sunAt(t) {
+export function sunAt(t) {
   if (lastT !== t) {
     sun = interpolate(tables[10], t)
     lastT = t

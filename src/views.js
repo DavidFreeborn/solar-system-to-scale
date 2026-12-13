@@ -1,8 +1,8 @@
 import * as T from 'three'
 import {sun,byId,all,major,relative,frame,north,vector,clamp,bar,AU,DEG} from './space.js'
 import {barycentricOffset} from './moons.js'
-import {probePath} from './missions.js'
-import {ranges} from './models.js'
+import {linesIn} from './paths.js'
+import {ranges} from './rings.js'
 
 const local={
   earth:['Earth & Moon',420000,36000],mars:['Mars & moons',24500,1800],
@@ -11,6 +11,7 @@ const local={
   pluto:['Pluto & moons',70500,18000]
 }
 export const views={
+  comets:{name:'Comets',body:sun,extent:8.7*AU,speed:864000},
   belt:{name:'Asteroid belt',body:sun,extent:6.4*AU,speed:864000},
   'pluto-charon':{name:'Pluto & Charon',body:byId.pluto,extent:20700,speed:1800},
   probes:{name:'Deep space probes',body:sun,extent:192*AU,speed:8640000},
@@ -97,7 +98,7 @@ export class Camera{
   }
   go(id,jd,instant=false){
     if(this.free||this.observer)instant=true
-    this.free=false;this.observer=null;this.lens=0;this.resize(this.w,this.h)
+    this.free=false;this.observer=null;this.hiddenHost=null;this.lens=0;this.resize(this.w,this.h)
     const view=views[id], {body:b,extent}=view
     const {az,el}=pose(view,jd)
     const aspect=this.w/this.h
@@ -131,6 +132,8 @@ export class Camera{
     this.hiddenHost=this.observer
     this.observer=null
     this.goal=this.dist
+    this.hover=null
+    this.pan.set(0,0,0)
   }
   observe(from,to,angle){
     this.free=false;this.flight=null;this.observer=from
@@ -142,6 +145,7 @@ export class Camera{
   slide(x,y,z){
     if(!this.free)this.detach()
     this.anchor.add(vector(x,y,z).applyQuaternion(this.camera.quaternion).multiplyScalar(this.dist))
+    if(z>0)this.dist=this.goal=Math.min(this.dist*(1+z),1.3e11)
   }
   turn(x,y){
     this.stop()
@@ -161,14 +165,26 @@ export class Camera{
   }
   zoom(factor){
     this.stop()
-    if(this.observer||this.free){
-      this.lens=clamp((this.lens||1.68)/factor,.42,1e6)
+    if(this.observer){
+      // A fixed observing site has an optical field of view.
+      this.lens=clamp(this.lens/factor,.45,1e6)
       this.resize(this.w,this.h);return
+    }
+    if(this.free){
+      // Unwind a telescope's zoom before backing away in real kilometres.
+      if(this.lens>1.68&&factor>1){
+        const used=Math.min(factor,this.lens/1.68)
+        this.lens/=used;factor/=used
+        this.resize(this.w,this.h)
+      }
+      this.goal=clamp(this.goal*factor,1e-5,1.3e11)
+      return
     }
     this.goal=clamp(this.goal*factor,this.b.r*Math.max(1.055,fit(this.b)*1.1/(ringRatio(this.b)>1?1.9:1),1.04*(this.b.eq||0)/this.b.r),1.3e11)
     if(this.motion.matches)this.dist=this.goal
   }
   move(now,elapsed,jd){
+    const oldDistance=this.dist
     const f=this.flight
     if(f){
       const x=clamp((now-f.start)/f.duration,0,1)
@@ -181,7 +197,7 @@ export class Camera{
       this.pan.copy(drift).multiplyScalar((1-t)*arrive+t*(1-depart))
       if(x>=1){this.flight=null;this.pan.set(0,0,0);this.dist=this.goal}
     }else{
-      this.dist=logmix(this.dist,this.goal,1-Math.exp(-elapsed/72))
+      this.dist=this.motion.matches?this.goal:logmix(this.dist,this.goal,1-Math.exp(-elapsed/72))
       if(Math.abs(Math.log(this.dist/this.goal))<.0001)this.dist=this.goal
     }
     if(this.observer){
@@ -192,8 +208,9 @@ export class Camera{
     }
     const ct=Math.cos(this.el)
     const dir=vector(ct*Math.cos(this.az),ct*Math.sin(this.az),Math.sin(this.el))
+    if(this.free)this.anchor.addScaledVector(dir,this.dist-oldDistance)
     this.origin=this.free?this.anchor.clone():this.observer?this.observer.pos.clone():this.b.pos.clone().add(this.pan).addScaledVector(dir,this.dist)
-    if(this.id==='pluto-charon'&&!this.free){
+    if((this.id==='pluto-charon'||this.id==='pluto-moons')&&!this.free){
       this.centre=this.b.pos.clone().sub(vector(...barycentricOffset('pluto',jd)))
       this.origin.add(this.centre).sub(this.b.pos)
     }
@@ -201,11 +218,12 @@ export class Camera{
     this.camera.updateMatrixWorld()
     this.forward=dir
     this.scale=bar(this.dist/this.focal,this.w<570?88:137)
-    if(this.free||this.observer){
+    if(this.observer){
       const degrees=2*Math.atan(this.scale.px/(2*this.focal))/DEG
       const [mag,suffix]=degrees>=1?[1,'°']:degrees>=1/60?[60,'′']:[3600,'″']
       this.scale.text=Number((degrees*mag).toPrecision(3))+suffix
     }
+    // A detached camera has no selected object, highlight or inherited orbit.
     this.ppu=this.focal/this.dist
     this.moving=!!this.flight||this.goal!==this.dist
     for(const b of all)b.screen=this.project(b)
@@ -222,91 +240,63 @@ export class Camera{
   }
 }
 const majorMoon=new Set('moon phobos deimos io europa ganymede callisto mimas enceladus tethys dione rhea titan iapetus triton proteus miranda ariel umbriel titania oberon charon'.split(' '))
-const priority=b=>b===sun?0:major.includes(b.id)||b.id==='pluto'?1:majorMoon.has(b.id)?2:b.kind==='craft'?3:4
 const pairIds=['pluto','charon']
-export const groupOf=b=>b.kind==='craft'?'craft':b.kind==='moon'?'moon':(b===sun||major.includes(b.id)||b.kind==='dwarf')?'planet':'minor'
-function eligible(b,cam,layer){
-  const view=views[cam.id],primary=byId[b.parent]
-  if(b.missing||!layer[groupOf(b)])return false
+export const groupOf=b=>b.id==='ceres'?'asteroid':b.kind==='craft'?b.mission?'probe':'satellite':
+  ['moon','comet','asteroid'].includes(b.kind)?b.kind:'planet'
+const notable=new Set(['ceres','vesta','pallas','psyche','hygiea'])
+const priority=b=>b===sun?0:major.includes(b.id)||b.id==='pluto'?1:majorMoon.has(b.id)?2:
+  b.kind==='craft'||notable.has(b.id)||b.kind==='comet'?3:4
+const projected=(b,cam)=>b.a*cam.focal/Math.max(byId[b.parent].screen.z,b.a*.01)
+function eligible(b,cam,layer,orbit=false){
+  const view=views[cam.id],kind=groupOf(b),primary=byId[b.parent]
+  if(b.missing||!layer[kind])return false
   if(cam.id==='pluto-charon'&&!cam.free)return pairIds.includes(b.id)
-  if(cam.observer||cam.free)return b!==cam.observer&&(b.screen.r>=.75||major.includes(b.id)||b===sun||b===cam.b||majorMoon.has(b.id)&&layer.wide)
-  if(b===cam.b||view.target===b)return true
-  if(cam.id==='halley-orbit'&&b.parent==='sun')return major.includes(b.id)
-  if(cam.dist<cam.b.r*14&&!view.extent&&!cam.pan.lengthSq())return false
-  if(b===sun)return cam.dist>1e7
-  if(b.mission)return cam.id==='probes'||cam.id==='outer'||cam.b.mission||cam.id==='system'&&layer.allCraft
-  const span=b.a*cam.focal/Math.max(primary.screen.z,b.a*.01)
-  if(b.parent==='sun'){
-    if(cam.dist<AU*.015)return cam.b.parent===b.id
-    if(major.includes(b.id))return cam.id==='system'||span>2
-    if(cam.id==='probes')return false
-    if(b.id==='pluto')return true
-    if(cam.id==='belt')return b.a<6*AU
-    if(!layer.allMinor&&cam.id!=='outer'&&cam.b!==b)return false
-    return span>2
+  if(!cam.free&&(b===cam.b||view.target===b))return true
+  if(cam.observer)return b!==cam.observer&&(b.screen.r>.45||major.includes(b.id)||b===sun)
+  if(b===sun)return cam.dist>1e7||cam.free
+  if(kind==='satellite'||kind==='moon'){
+    const span=projected(b,cam)
+    if(orbit)return span>1.5
+    const gap=Math.hypot(primary.screen.x-b.screen.x,primary.screen.y-b.screen.y)
+    if(span<5||gap<5&&b.screen.r<.5)return false
+    if(kind==='satellite')return true
+    return majorMoon.has(b.id)||b.screen.r>.6||span>75||layer.explicit('moon')
   }
-  if(b.kind==='moon'&&majorMoon.has(b.id)&&(layer.wide||b.id==='charon'&&['outer','system'].includes(cam.id)))return true
-  if(view.target&&b.parent===view.target.parent&&b!==view.target)return false
-  if(span<11||!(cam.b===primary||cam.b.parent===primary.id||cam.dist>1e8&&layer.wide))return false
-  if(b.kind==='craft')return cam.id==='satellites'||cam.b.kind==='craft'||layer.allCraft||cam.dist>primary.r*6&&cam.dist<primary.r*35
-  return majorMoon.has(b.id)||b.screen.r>=1.5||b.parent==='pluto'||primary.screen.r>30&&primary.screen.r<130
-}
-function trail(b,jd,pair){
-  if(b.mission){
-    const path=probePath(b)
-    return new T.Float32BufferAttribute(path.flat().map(n=>n/b.a),3)
-  }
-  const steps=b.e>.9?2048:b.kind==='craft'?160:b.parent!=='sun'?160:360
-  const verts=new Float32Array((steps+1)*3)
-  for(let i=0;i<=steps;i++){
-    const time=jd+(pair?byId.charon:b).period*(i/steps-.5)
-    let delta=relative(b,time)
-    if(pair){
-      const offset=vector(...barycentricOffset('pluto',time))
-      delta=b.id==='pluto'?offset:delta.add(offset)
-    }
-    delta.divideScalar(pair?20000:b.a).toArray(verts,i*3)
-  }
-  return new T.BufferAttribute(verts,3)
+  if(!cam.free&&!view.extent&&cam.dist<cam.b.r*14&&!cam.pan.lengthSq())return false
+  if(cam.dist<.01*AU&&!cam.free)return cam.b.parent===b.id
+  if(b.mission)return true
+  if(kind==='asteroid')return cam.id!=='belt'||b.a<6*AU
+  if(kind==='comet')return cam.dist>AU*.01&&(orbit||cam.id!=='system'||cam.free||b.id==='halley'||layer.explicit('comet')||cam.dist<38*AU)
+  if(!cam.free&&cam.id==='probes'&&!major.includes(b.id))return false
+  if(major.includes(b.id))return cam.dist<250*AU||projected(b,cam)>1
+  return b.id==='pluto'||cam.id==='outer'||cam.id==='belt'||b.screen.r>=1||layer.explicit('planet')
 }
 export function paths(scene){
-  const lines=new Map()
+  const draw=linesIn(scene,eligible,groupOf)
   return (cam,jd,on,layer)=>{
     for(const b of all){
-      let item=lines.get(b)
-      const primary=byId[b.parent],pair=!cam.free&&cam.id==='pluto-charon'&&pairIds.includes(b.id)
-      const length=pair?20000:b.a,ratio=length*cam.focal/cam.dist
-      const active=b===views[cam.id].target||b===cam.b||pair||cam.hover===b
-      const visible=on&&primary&&!cam.observer&&eligible(b,cam,layer)&&ratio>1.5&&ratio<Math.min(cam.w,cam.h)*2.25&&
-        (b.parent!=='sun'||major.includes(b.id)||active||cam.id==='outer'||cam.id==='belt'||cam.id==='probes'||b.id==='pluto'||layer.allMinor||b.mission)
-      if(!visible){if(item)item.line.visible=false;continue}
-      if(!item){
-        const line=new T.Line(new T.BufferGeometry(),new T.LineBasicMaterial({transparent:true,depthWrite:false}))
-        line.frustumCulled=false
-        scene.add(line)
-        lines.set(b,item={line,jd:-Infinity})
-      }
-      const line=item.line
-      if(item.pair!==pair||!b.mission&&Math.abs(jd-item.jd)>(pair?1:b.period*(b.kind==='craft'?.11:.2))){
-        line.geometry.dispose()
-        line.geometry=new T.BufferGeometry().setAttribute('position',trail(b,jd,pair))
-        item.jd=jd;item.pair=pair
-      }
-      line.visible=true
-      line.scale.setScalar(length/cam.dist)
-      line.position.copy(pair?cam.centre:primary.pos).sub(cam.origin).divideScalar(cam.dist)
-      const bright=active&&layer.highlight
-      line.material.color.set(bright?0xffdc93:b.mission?0xbfe5de:0x90b5d7)
-      line.material.opacity=bright?.86:(priority(b)<4?.53:.27)
+      const pair=!cam.free&&(cam.id==='pluto-charon'||cam.id==='pluto-moons')&&pairIds.includes(b.id)
+      const active=(!cam.free&&(b===views[cam.id].target||b===cam.b))||pair||cam.hover===b
+      draw(b,cam,jd,on,layer,active,pair)
     }
   }
 }
-export function labels(root,choose){
+const moonGroups=Object.fromEntries(Object.keys(local).map(id=>[id,all.filter(b=>b.parent===id&&majorMoon.has(b.id))]))
+export function labels(root,choose,inspect){
   const guide=document.createElement('canvas')
   guide.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   root.append(guide)
   const ctx=guide.getContext('2d')
-  const items=new Map()
+  const items=new Map(),loupes=new Map()
+  for(const id of Object.keys(moonGroups)){
+    const btn=document.createElement('button')
+    btn.className='loupe';btn.hidden=true;btn.dataset.moons=id
+    btn.title='Magnify '+(id==='earth'?'Earth and the Moon':byId[id].name+' and its moons')
+    btn.setAttribute('aria-label',btn.title)
+    btn.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4a8 8 0 1 0 4 12A9 9 0 0 1 15 4Z"/><path d="M18 4v6m-3-3h6"/></svg>'
+    btn.onclick=()=>inspect(id)
+    root.append(btn);loupes.set(id,btn)
+  }
   for(const b of all){
     const el=document.createElement('button')
     el.type='button';el.className='target';el.hidden=true
@@ -330,12 +320,13 @@ export function labels(root,choose){
       ctx.strokeStyle='#f4e2bd';ctx.beginPath()
       ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);ctx.stroke()
     }
-    const occupied=[...blocked],v=views[cam.id],placedAt=new Map()
+    const occupied=[...blocked],v=cam.free?{}:views[cam.id]
+    for(const btn of loupes.values())btn.hidden=true
     const list=v.target?[v.target,...ordered.filter(b=>b!==v.target)]:ordered
     for(const b of list){
       const el=items.get(b)
       const {x,y,r,visible,z}=b.screen
-      if(!on||!visible||!eligible(b,cam,layer)||cam.flight||b===cam.b&&r>28||
+      if(!on||!visible||!eligible(b,cam,layer)||cam.flight||!cam.free&&b===cam.b&&r>28||
          x<1||y<1||x>cam.w-1||y>cam.h-1||
          all.some(c=>c!==b&&c.screen.visible&&c.screen.z>0&&c.screen.z<z&&c.screen.r>2&&Math.hypot(c.screen.x-x,c.screen.y-y)<c.screen.r*.96)){
         el.hidden=true;continue
@@ -344,33 +335,12 @@ export function labels(root,choose){
         el.hidden=false
         b.labelWidth=el.offsetWidth
       }
-      // At interplanetary distances the planet and its moons can be
-      // indistinguishable even at full resolution. Nest the names instead
-      // of drawing several crossing leaders to the same pixel.
-      const parent=placedAt.get(b.parent)
-      if(layer.wide&&parent&&b.kind==='moon'&&b.a*cam.focal/z<7&&cam.id!=='pluto-charon'){
-        const h=25,w=b.labelWidth-12
-        let done=false
-        for(const direction of parent.order){
-          const left=clamp(parent.left+(parent.left>cam.w/2?12:4),1,cam.w-w-2),right=left+w
-          const top=direction>0?parent.bottom:parent.top-h,bottom=top+h
-          if(top<2||bottom>cam.h-1||occupied.some(a=>a.left<right&&a.right>left&&a.top<bottom-.1&&a.bottom>top+.1))continue
-          occupied.push({left,right,top,bottom})
-          if(direction>0)parent.bottom=bottom
-          else parent.top=top
-          el.style.transform='translate('+left+'px,'+top+'px)'
-          el.className='target child'
-          el.hidden=false;done=true;break
-        }
-        if(done||b.id!=='moon'&&b.id!=='charon'){
-          el.hidden=!done
-          continue
-        }
-      }
-      const w=b.labelWidth,h=34
+      const group=moonGroups[b.id]
+      const inset=group&&layer.moon&&r<8&&!cam.observer&&group.every(m=>projected(m,cam)<9)
+      const w=b.labelWidth+(inset?27:0),h=34
       const dx=r<4?0:r+4
-      const priorityTarget=v.target===b||b===cam.b||major.includes(b.id)||b.kind==='craft'||majorMoon.has(b.id)||b.id==='pluto'||cam.id==='belt'
-      const crowded=major.includes(b.id)&&b.parent==='sun'&&b.a<2*AU&&cam.dist>38*AU
+      const priorityTarget=v.target===b||!cam.free&&b===cam.b||major.includes(b.id)||b.kind==='craft'||majorMoon.has(b.id)||b.id==='pluto'||notable.has(b.id)||b.kind==='comet'||cam.id==='belt'
+      const crowded=!cam.free&&major.includes(b.id)&&b.parent==='sun'&&b.a<2*AU&&cam.dist>38*AU
       const candidates=crowded?[]:[[x+dx-11,y-h/2],[x-dx-w+11,y-h/2],[x-w/2,y+dx+6],[x-w/2,y-dx-h-6]]
       if(cam.id==='pluto-charon'&&x<cam.w/2)candidates.splice(0,2,candidates[1],candidates[0])
       const free=candidates.length
@@ -391,6 +361,7 @@ export function labels(root,choose){
         if(left<1||right>cam.w-1||top<2||bottom>cam.h-1)continue
         if(occupied.some(a=>a.left<right+3&&a.right>left-3&&a.top<bottom-1&&a.bottom>top+1))continue
         const led=i>=free
+        const reverse=inset&&(i===1&&!led||led&&x>=left)
         if(led){
           const destX=x<left?left+5:right-5,destY=top+h/2
           ctx.strokeStyle='rgba(181,199,225,.64)'
@@ -401,12 +372,17 @@ export function labels(root,choose){
             ctx.arc(x,y,1.8,0,Math.PI*2);ctx.fill()
           }
         }
-        el.style.transform='translate('+left.toFixed(2)+'px,'+top.toFixed(2)+'px)'
-        el.className='target pos'+i+(led?' leader':r>4?' resolved':'')+((b===cam.b||b===v.target)&&cam.id!=='pluto-charon'?' selected':'')
+        if(inset){
+          const btn=loupes.get(b.id)
+          btn.hidden=false
+          btn.style.transform='translate('+(reverse?left:right-27)+'px,'+top+'px)'
+        }
+        el.style.transform='translate('+(left+(reverse?27:0)).toFixed(2)+'px,'+top.toFixed(2)+'px)'
+        el.className='target pos'+i+(led?' leader':r>4?' resolved':'')+((!cam.free&&b===cam.b||b===v.target)&&cam.id!=='pluto-charon'?' selected':'')
         el.style.setProperty('--color',({sun:'#ffe1a1',mars:'#f3a48d',earth:'#91dcff',jupiter:'#ecd1b1',neptune:'#9dbbff',uranus:'#9df1ff',saturn:'#ffdb91'})[b.id]||'#dedede')
         el.hidden=false
         occupied.push({left,right,top,bottom})
-        placedAt.set(b.id,{left,right,top,bottom,order:y<cam.h/2?[-1,1]:[1,-1]})
+        el.dataset.group=groupOf(b)
         placed=true;break
       }
       if(!placed)el.hidden=true

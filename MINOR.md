@@ -4,7 +4,7 @@ In September 1974 Comet Wild 2 passed about a million kilometres from Jupiter. B
 
 ## The faint points on the map
 
-The [JPL Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) supplies the orbits of **17,787** additional objects. Each point represents a distinct catalogue entry. Amber marks the main belt and two groups of asteroids called Trojans that move around the Sun ahead of and behind Jupiter. Blue marks bodies with orbits beyond Neptune. The points are map symbols. Their sizes and colours encode neither size nor observed brightness.
+The [JPL Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) supplies the orbits of **17,787** additional objects. Each point represents a distinct catalogue entry. Amber marks the main belt. Green marks two groups of asteroids called Trojans that move around the Sun ahead of and behind Jupiter. Blue marks bodies with orbits beyond Neptune. The points are map symbols. Their sizes and colours encode neither size nor observed brightness.
 
 | JPL orbit class | Records sampled | Points drawn |
 | --- | ---: | ---: |
@@ -14,7 +14,15 @@ The [JPL Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) 
 
 The sample favours intrinsically bright objects. In each group we take the lowest absolute magnitudes among bodies with observations spanning more than a year. Absolute magnitude estimates brightness under a standard observing geometry. The resulting counts depend on survey coverage, reflectivity and the limits per group. They cannot establish the relative sizes of the three populations. We exclude objects shown as separate selectable bodies.
 
-Each point follows the ellipse that best describes its orbit at the catalogue’s reference date. The graphics processor solves Kepler’s equation to move the object faster near the Sun and slower at greater distances. These ellipses omit perturbations from planets. The two Trojan groups in particular can spread as the clock moves decades away from the reference date. Use the layer to explore broad patterns. Only the individually selectable bodies use the more accurate trajectories below.
+The main belt and the objects beyond Neptune follow the ellipses that best describe their orbits at the catalogue’s reference date. The graphics processor solves Kepler’s equation. These ellipses omit perturbations from planets. Use this sample to explore broad patterns.
+
+### Jupiter’s Trojans
+
+The [two swarms](https://science.nasa.gov/mission/lucy/frequently-asked-questions/) travel roughly 60° ahead of and behind Jupiter. Each asteroid oscillates around one of these directions. Independent fixed ellipses would let them drift through Jupiter’s position over the two centuries shown here.
+
+Starting with JPL orbital elements at JD 2461200.5 TDB, [the integrator](tools/trojans.mjs) treats the 1,600 asteroids as test particles. It uses the Sun and eight planets as point masses with [DE440 gravitational parameters](https://ssd.jpl.nasa.gov/astro_par.html) and positions from the compressed ephemeris. It puts the combined mass of Earth and the Moon at Earth. It omits collisions, mutual attraction, relativistic terms and other bodies. The fourth-order Runge–Kutta step is 16 days. The file stores heliocentric positions every 192 days in units of 1/4096 au. The viewer interpolates six successive samples.
+
+For four asteroids (Achilles, Patroclus, Hektor and Agamemnon) the largest position difference from 3,016 [Horizons](https://ssd.jpl.nasa.gov/horizons/manual.html) vectors was 0.00036 au, about 54,000 km. The checks covered 1900–2100 at 97-day intervals. They test the accuracy needed to place a dot on a wide map. They give no bound on the error for the other asteroids.
 
 ## The twelve additional selectable bodies
 
@@ -37,7 +45,7 @@ The same [coordinate system, time conversion and interpolation](PLANETS.md) appl
 
 Over 1900–2100 the browser reproduces 23,700 independent Horizons positions with a median difference of **0.029 km** and a maximum of **0.383 km**. The check samples every body at intervals of 37 days beginning at Julian date 2415020.5 in Barycentric Dynamical Time. It compares all three coordinates after conversion through the browser’s clock.
 
-Motion can change rapidly during encounters with planets and as a comet passes closest to the Sun. Twelve intervals on the tracks of Halley, Wild 2 and Hartley 2 use more frequent samples. The maximum difference over another 9,984 withheld samples in those intervals was **0.111 km**. The [regression tests](test/minor.test.mjs) retain the largest residual from each series and each dense interval. These results measure the accuracy of the compressed tables relative to JPL’s solution. Orbital uncertainty can be much larger, especially for comets whose outgassing changes their motion. The orbit guides use nominal periods from the [Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb.html). A changing period can leave a guide open.
+Motion can change rapidly during encounters with planets and as a comet passes closest to the Sun. Twelve intervals on the tracks of Halley, Wild 2 and Hartley 2 use more frequent samples. The maximum difference over another 9,984 withheld samples in those intervals was **0.111 km**. The [regression tests](test/minor.test.mjs) retain the largest residual from each series and each dense interval. These results measure the accuracy of the compressed tables relative to JPL’s solution. Orbital uncertainty can be much larger, especially for comets whose outgassing changes their motion. The closed guide at each time is a two-body ellipse through the current position. It changes as the velocity changes. The periods in the information panel are nominal values from the [Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb.html).
 
 ## Shapes and imagery
 
@@ -67,6 +75,7 @@ For the encounter histories see NASA’s pages on [asteroid exploration](https:/
 The public data were retrieved on 13 December 2026. From the project directory, run `node --test test/minor.test.mjs` for the offline checks. [pack_minor.py](src/minor/pack_minor.py) requires NumPy, the same DE440s kernel used by the planets, and local copies of the responses below. [shapes.py](src/minor/shapes.py) uses NumPy and SciPy. The browser makes no requests to JPL.
 
 * Use the [SBDB Query API](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) with `fields=spkid,pdes,epoch,a,e,i,om,w,ma,n,H`, `full-prec=true`, `sort=H,spkid` and `sb-cdata={"AND":["H|LT|30","data_arc|GT|365"]}`. Set `sb-class` and `limit` from the sample table. Save each result as its class code followed by `.json`. The packed file keeps the JPL identifier of each body and shifts the mean anomalies to Julian date 2461200.5.
+* After packing the catalogue, run `node tools/trojans.mjs path/to/TJN.json` with the original response. The script checks the reference date and object order against `assets/minor/belts.bin` before writing `assets/minor/trojans.bin`.
 * Query [SBDB](https://ssd-api.jpl.nasa.gov/doc/sbdb.html) for each target designation in `TARGETS` with `phys-par=1` and `full-prec=1`. Save as `<designation>.json`.
 * Request [Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html) text output, `COMMAND` equal to the record number followed by a semicolon, `CENTER=500@10`, `EPHEM_TYPE=VECTORS`, `REF_PLANE=ECLIPTIC`, `VEC_CORR=NONE`, `OUT_UNITS=KM-S`, `VEC_TABLE=1`, `CSV_FORMAT=YES`. Save each response under the target key with extension `.txt`. Use Julian dates 2413000–2490000 with the table cadence except for Halley (2399900–2502900) and Hartley 2 (two 38,400-day spans starting at 2413000 and 2451400, named `hartley-dense-<start>.txt`).
 * The dates in `REFINE` start the dense intervals. Query 256 days for Halley, 96 for Wild 2 and 40 for Hartley 2. Request 1,024 equal intervals or the count specified by `DENSE`. Name the files `<key>-<start>.txt`, inserting an `x` before the extension for counts over 1,024. Each fit withholds alternate samples. Later orbit solutions may produce different tables.

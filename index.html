@@ -139,9 +139,41 @@
   #hist #hist-model{max-width:calc(100% - 78px)}
   #hist #hist-view{padding-inline:3px;text-overflow:ellipsis}
 }
+
+#hist-cosmos{position:absolute;inset:0;pointer-events:none}
+#hist #hist-cosmos canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#hist-pullback{position:absolute;left:12px;bottom:8px;padding:0 12px;background:#0b1220e6;border:1px solid var(--edge);color:var(--accent)}
+#hist-orbits{color:var(--soft);gap:7px;flex-shrink:0}
+#hist-orbits:before{content:'';width:12px;height:12px;border:1px solid #8290a2;border-radius:2px}
+#hist-orbits[aria-pressed=true]{color:var(--accent)}
+#hist-orbits[aria-pressed=true]:before{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 2px #090e17}
+#hist .hist-content{background:#04070c}
+#hist-title{font-size:clamp(25px,2.65vw,42px)}
+@media(max-width:530px), (max-height:550px) and (orientation:landscape){
+ #hist .hist-tools{flex-wrap:wrap;gap:3px 14px}
+ #hist #hist-view{max-width:49%}
+ #hist-scale{position:static}
+ #hist-scale button{height:36px}
+ #hist-scale button{min-width:34px;min-height:36px}
+}
+@media(max-width:355px){
+ #hist .hist-tools{column-gap:8px}
+ #hist #hist-view{max-width:43%}
+}
+@media(max-width:900px){
+ #hist-title{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ #hist #hist-model{font:400 21px/1.1 var(--tool-serif)!important;text-align:center;background:transparent;border-color:transparent;min-width:min(75%,305px)}
+ #hist-intro{padding-top:0}
+ #hist-caption{margin:1px auto 7px}
+}
+@media(max-width:419px),(max-height:550px) and (orientation:landscape){
+ #hist .hist-tools{display:grid;grid-template-columns:1fr auto auto;gap:4px 7px}
+ #hist #hist-view{grid-column:1/-1;max-width:none;min-height:33px}
+ #hist-scale{justify-self:end}
+}
 </style>
-<link rel="stylesheet" href="solar.css?v=2">
-<script defer src="solar.js?v=2"></script>
+<link rel="stylesheet" href="solar.css?v=3">
+<script defer src="solar.js?v=3"></script>
 </head>
 <body class="tool-page">
 <svg class="sprites" aria-hidden="true" xmlns="http://www.w3.org/2000/svg"><defs>
@@ -161,11 +193,11 @@
   <nav class="tool-navigation" aria-label="Interactive tools"><a href="https://www.davidpeterwallisfreeborn.com/fun/" title="Back to Interactive Tools">← Back to Interactive Tools</a></nav>
   <h1>The Grand Orrery</h1>
   <div class="actions">
-    <button id="overview" title="All eight planets (Home)"><svg><use href="#orbit"/></svg>Overview</button>
+    <button id="overview" title="All eight planets (Home)"><svg><use href="#orbit"/></svg>Solar System</button>
     <button id="find" title="Find a planet, moon or spacecraft (/)"><svg><use href="#lens"/></svg>Find</button>
     <button id="events">Events</button>
     <button id="models" title="Historical models">Models</button>
-    <button id="options" aria-label="View settings" title="View settings"><svg><use href="#sliders"/></svg>View</button>
+    <button id="fromHere" title="Look from one object towards another">Look from…</button>
     <button id="fullscreen" aria-label="Full screen" title="Full screen"><svg><use href="#expand"/></svg></button>
   </div>
 </header>
@@ -173,11 +205,17 @@
   <canvas id="space" tabindex="0" aria-label="Rotate with the arrow keys, zoom with plus and minus, or press slash to find an object." aria-describedby="reading"></canvas>
   <div id="labels"></div>
   <div id="tools" aria-label="Display">
-    <button id="labelToggle" aria-pressed="true">Labels</button>
-    <button id="moonToggle" title="Keep moon labels when zooming out" aria-pressed="false">Pin moons</button>
-    <button id="pathToggle" aria-pressed="true">Orbits</button>
-    <button id="natural" aria-pressed="false" title="Hide the map overlays and adjust the sky to the sunlight">Natural view</button>
+    <button id="labelToggle" aria-pressed="true" title="Show or hide names (L)">Names</button>
+    <button id="pathToggle" aria-pressed="true" title="Show or hide orbits (O)">Orbits</button>
+    <button id="options" title="Choose objects, names and orbits" aria-expanded="false" aria-controls="view"><svg><use href="#sliders"/></svg>Layers</button>
+    <button id="natural" aria-pressed="false" title="Hide all map guides and adjust the sky to the sunlight (N)">Hide guides</button>
   </div>
+  <button id="legend" hidden aria-label="Identify the points on this map"></button>
+  <aside id="magnifier" hidden aria-label="Magnified moon system">
+    <div><button id="enterSystem"></button><button id="closeInset" aria-label="Close moon view"><svg><use href="#close"/></svg></button></div>
+    <canvas id="moonMap"></canvas>
+    <div id="moonTargets"></div>
+  </aside>
   <div id="caption">
     <div class="name"><h2 id="title" aria-live="polite"></h2><button id="details" aria-label="Object details" title="Object details"><svg><use href="#info"/></svg></button><button id="release" title="Look around freely (Esc)" aria-label="Deselect and look around"><svg><use href="#close"/></svg></button></div>
     <div id="measure"></div>
@@ -188,6 +226,7 @@
     <button id="plus" title="Zoom in (+)" aria-label="Zoom in">+</button>
     <button id="fitView" title="Centre and fit the view (F)" aria-label="Centre and fit the view"><svg><use href="#fit"/></svg></button>
     <button id="minus" title="Zoom out (−)" aria-label="Zoom out">−</button>
+    <button id="home" title="Show the whole Solar System (Home)" aria-label="Show the whole Solar System"><svg><use href="#orbit"/></svg></button>
   </div>
   <div id="scale" title="Scale in the plane through the centre of the view"><span></span><div></div></div>
   <button id="message" aria-live="polite" disabled>Loading the Solar System…</button>
@@ -210,24 +249,31 @@
   <input type="search" placeholder="Search by name" aria-label="Search by name" autocomplete="off" id="query">
   <div id="results"></div>
 </dialog>
-<dialog id="view"><div class="heading"><h2>View settings</h2><button class="close" aria-label="Close"></button></div>
-  <button id="fromHere">Look from one object to another <span>›</span></button>
+<dialog id="view" aria-labelledby="layersTitle"><div class="heading"><h2 id="layersTitle">Map layers</h2><button class="close" aria-label="Close"></button></div>
   <table aria-label="Map layers">
-    <thead><tr><th></th><th>Labels</th><th>Orbits</th></tr></thead>
+    <thead><tr><th>Go to</th><th>Names</th><th>Orbits</th></tr></thead>
     <tbody id="layers"></tbody>
-    <tfoot><tr><th>Show overlays</th>
-    <td><input type="checkbox" checked id="names" aria-label="Show labels"></td>
-    <td><input type="checkbox" checked id="lines" aria-label="Show paths"></td></tr></tfoot>
   </table>
-  <label><input type="checkbox" id="wide">Keep moon names when zooming out</label>
   <label><input type="checkbox" checked id="highlight">Highlight the selected orbit</label>
-  <label><input type="checkbox" checked id="belts">Belts and Trojan asteroids</label>
+  <h3>Small objects</h3>
+  <label><input type="checkbox" checked id="belts"><i class="dot main"></i>Main asteroid belt</label>
+  <label><input type="checkbox" checked id="trojans"><i class="dot trojans"></i>Jupiter’s Trojans</label>
+  <label><input type="checkbox" checked id="beyond"><i class="dot outer"></i>Beyond Neptune</label>
   <h3>Light and sky</h3>
+  <label><input type="checkbox" id="fill">Light the night side</label>
   <label><input type="checkbox" checked id="stars">Stars and Milky Way</label>
   <label for="exposure">Sky brightness<input type="range" min="-3" max="3" value="0" step=".25" id="exposure"></label>
-  <label><input type="checkbox" id="fill">Light the night side</label>
-  <button id="reset">Reset view and time</button>
-  <button class="openMethods">Model and methodology</button>
+  <div class="layerLinks"><button id="reset">Reset</button><button class="openMethods">Model and methodology</button></div>
+</dialog>
+<dialog id="key"><div class="heading"><h2>Points on the map</h2><button class="close" aria-label="Close"></button></div>
+  <p>Each coloured point marks one catalogued object. The points are enlarged so you can see where the objects gather.</p>
+  <h3><i class="dot main"></i>Main belt</h3>
+  <p>The map shows a sample of 13,991 asteroids between Mars and Jupiter. Choose the belt to find Ceres, Vesta, Pallas and other named objects.</p>
+  <h3><i class="dot trojans"></i>Jupiter’s Trojans</h3>
+  <p>The 1,600 Trojans shown here take about as long as Jupiter to orbit the Sun. One group travels roughly 60° ahead of Jupiter and the other 60° behind. As Jupiter moves, both groups travel with it.</p>
+  <h3><i class="dot outer"></i>Beyond Neptune</h3>
+  <p>The blue points show 2,196 bodies in the outer Solar System. The pale background lights are stars.</p>
+  <div class="row" id="keyLinks"></div>
 </dialog>
 <dialog id="observer"><div class="heading"><h2>Line of sight</h2><button class="close" aria-label="Close"></button></div>
   <form>
@@ -258,21 +304,24 @@
 <p>About 30 Earths would fit across the average distance from the centre of Earth to the centre of the Moon. In the overview even Jupiter is usually smaller than one pixel. Hollow circles mark locations. The bodies keep their physical sizes when you turn the markers off.</p>
 <p>The scale bar measures distance in a plane through the camera’s target. As in a photograph, objects farther away appear smaller. Mean diameter refers to the diameter of a sphere with the same volume. Measurements for elongated objects may instead give a length or a span.</p>
 <h3>Exploring the model</h3>
-<p>Choose a name to follow an object. Press Escape or the × beside its name to look around from your current position. Drag to turn your head. W and S move forwards and back, A and D move sideways, and Q and E move up and down.</p>
+<p>Choose a name to follow an object. Press Escape or the × beside its name to look around from your current position. Drag to turn. Scroll or pinch to travel along your line of sight. <b>Solar System</b> brings all eight planets back into view. W and S move forwards and back, A and D move sideways, and Q and E move up and down.</p>
 <p>When following an object, use the mouse or touch screen. Drag to turn, use the wheel or pinch to zoom, and drag with two fingers or the right mouse button to pan. The centre button between + and − restores the framing. On a keyboard use the arrows, + and −, F to centre, Home for the overview and / to search.</p>
-<p><b>Pin moons</b> keeps major moons beside their planet as you zoom out. Their labels share space when the planet and moons occupy the same pixel. When names overlap, the map gives priority to the larger bodies. <b>Find</b> always lists the full catalogue.</p>
+<p><b>Names</b> and <b>Orbits</b> control the whole map. In <b>Layers</b> you can choose them separately for moons, Earth satellites, space probes, planets, asteroids and comets. Select a category name to visit it.</p>
+<p>The crescent beside a planet opens a magnified view of its main moons when they would otherwise fall together. The inset keeps the viewing direction and has its own scale bar. Choose its heading to fly there. On the main map, thin lines connect displaced names to their objects. <b>Find</b> lists every selectable body.</p>
 <p>Choose the date to set the clock or reverse time. Each view starts at a speed suited to its subject. Choosing a speed yourself keeps that rate when you change views. Space pauses or resumes motion. At high rates a body can turn many times between frames and appear to turn backwards.</p>
 <h3>Positions and time</h3>
-<p>The clock spans 1900 to 2100. The map places objects at the same instant, using Earth’s orbital plane in 2000 as a reference. Orbital curves trace a revolution around the parent body, with the parent held at its current location.</p>
+<p>The clock spans 1900 to 2100. The map places objects at the same instant, using Earth’s orbital plane in 2000 as a reference. A closed line shows the orbit a body would follow under its parent’s gravity alone, starting with its current position and estimated velocity. The line changes as other bodies pull on it. Open lines show the parts of spacecraft journeys covered by the data.</p>
 <p>The eight planets, Pluto and the Moon use compressed samples from <a href="https://ssd.jpl.nasa.gov/planets/eph_export.html">JPL’s DE440s ephemeris</a>, a table of positions over time. The other moons use compact fits to <a href="https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/satellites/">JPL satellite data</a>. The paths of Pan, Atlas, Prometheus, Pandora, Janus and Epimetheus outside 1950–2050 are extrapolations. Small bodies use positions from <a href="https://ssd.jpl.nasa.gov/horizons/">JPL Horizons</a> with nominal periods from <a href="https://ssd.jpl.nasa.gov/tools/sbdb_lookup.html">JPL’s Small-Body Database</a>. Perturbations can change an orbit over time, especially during a close encounter.</p>
-<p>Amber points show main-belt asteroids and the two groups of Trojans that travel ahead of and behind Jupiter. Blue points mark objects beyond Neptune. These 17,787 <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MINOR.md">catalogue entries</a> follow approximate ellipses. The markers show locations, regardless of physical size.</p>
+<p>Amber points show a sample of the main asteroid belt. Green points mark <a href="https://science.nasa.gov/mission/lucy/frequently-asked-questions/">Jupiter’s Trojans</a>. They travel in two groups, one roughly 60° ahead of Jupiter and one 60° behind. Their paths include the gravity of the Sun and all eight planets. Blue points mark bodies beyond Neptune. The main belt and outer objects follow approximate ellipses.</p>
+<p>These 17,787 <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MINOR.md">catalogue markers</a> show where objects gather. They exaggerate their sizes. The five comet models show solid nuclei. Their clouds of gas and dust and their tails change with activity and are omitted.</p>
 <p>The 17 <a href="https://github.com/DavidFreeborn/solar-system-to-scale/blob/main/MISSIONS.md">deep-space missions</a> follow segments of JPL Horizons tracks. The tracks include predictions. The ISS, Hubble and Chandra use December 2026 orbital elements from <a href="https://celestrak.org/">CelesTrak</a> for three days either side of each reference time. Selecting a spacecraft outside its available dates moves the clock to its track. Pointing and equipment are illustrative.</p>
 <h3>The view from space</h3>
-<p><b>Natural view</b> removes map overlays and dims the sky near the Sun. Under <b>View</b> you can look from one object towards another. The camera sits at the centre of the first object, with its own globe hidden. You can change the angle of view like a telescope. The scale bar then measures an angle.</p>
-<p>Both views estimate light travel time to the camera. The sky uses 41,409 stars from <a href="assets/sky/CREDITS.txt">David Nash’s HYG catalogue</a> and <a href="https://svs.gsfc.nasa.gov/4851/">NASA’s map of faint stars</a>. The catalogue stars move with time and shift as you travel. A point of light can represent a planet too distant to show a disc. The model omits some faint stars, optical aberration and gravitational bending of light. Visibility depends on exposure, glare and your own dark adaptation.</p>
+<p><b>Hide guides</b> removes names, lines and coloured markers. The sky dims in sunlight. <b>Look from…</b> lets you see one object from another. The camera sits at the centre of the first object, with its own globe hidden. You can change the angle of view like a telescope. The scale bar then measures an angle.</p>
+<p>Both viewing modes estimate light travel time to the camera. The sky uses 41,409 stars from <a href="assets/sky/CREDITS.txt">David Nash’s HYG catalogue</a> and <a href="https://svs.gsfc.nasa.gov/4851/">NASA’s map of faint stars</a>. The catalogue stars move with time and shift as you travel. A point of light can represent a planet too distant to show a disc. The model omits some faint stars, optical aberration and gravitational bending of light. Visibility depends on exposure, glare and your own dark adaptation.</p>
 <h3>Events and historical models</h3>
 <p><b>Events</b> opens a scene at a chosen time. Press play to follow it. Transit and eclipse times draw on NASA’s <a href="https://eclipse.gsfc.nasa.gov/transit/transit.html">transit tables</a> and <a href="https://eclipse.gsfc.nasa.gov/eclipse.html">eclipse catalogues</a>. The views do not predict local contact times.</p>
-<p><b>Models</b> opens ten historical reconstructions with their own clocks and diagrams. Their scales, starting angles and assumptions differ. Each includes a guide and sources. The name follows the <a href="https://collection.sciencemuseumgroup.org.uk/objects/co1522/george-iis-grand-orrery">grand orreries</a> that showed the motions of planets and moons.</p>
+<p><b>Models</b> opens ten historical models. In a planetary system, choose an individual body from the list to see how its motion is constructed. The planets use modern images and the same star field as the main map. Body sizes, initial alignments and many of the distances are illustrative. Each model has its own clock and sources. The Antikythera display shows the front, gears and back side by side. Turn the zodiac to move them together.</p>
+<p>The name follows the <a href="https://collection.sciencemuseumgroup.org.uk/objects/co1522/george-iis-grand-orrery">grand orreries</a> that showed the motions of planets and moons.</p>
 <h3>Surfaces and light</h3>
 <p>The model uses <a href="https://ssd.jpl.nasa.gov/planets/phys_par.html">planetary dimensions</a>, <a href="https://ssd.jpl.nasa.gov/sats/phys_par/">moon radii</a> and spacecraft reconstructions. Most moons face their planet throughout the orbit. The model simplifies tilts, small rocking motions and irregular rotation. Planetary rotation uses fixed axes and mean rates. Longitude registration is approximate.</p>
 <p>The lighting calculation estimates how much of the Sun’s disc is visible from each point on a surface. It treats intervening bodies as spheres. Saturn’s flattened globe casts a shadow across the rings. Their principal bands also shade the planet. Ring positions follow the <a href="https://pds-rings.seti.org/">Planetary Data System</a> and the <a href="https://doi.org/10.1038/nature24051">Haumea occultation study</a>. Faint rings have enhanced contrast.</p>

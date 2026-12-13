@@ -12,13 +12,13 @@ The clock accepts a Julian date, a continuous day count, in Coordinated Universa
 
 ## Planets, Pluto and the Moon
 
-NASA/JPL’s [DE440s planetary and lunar ephemeris](https://ssd.jpl.nasa.gov/planets/eph_export.html) supplies the Sun, Mercury, Venus and the centres of mass of the other planetary systems, including Pluto’s. An ephemeris tabulates positions over time. The original file also gives separate offsets for Earth and the Moon. The visualiser recovers Earth’s displacement from the Earth–Moon centre of mass using the Earth-to-Moon mass ratio of 81.30056822149722 in this solution. For Mars through Pluto, [the moon module](MOONS.md) supplies the offsets from each system’s centre of mass to its planet. Orbit guides use the system centres.
+NASA/JPL’s [DE440s planetary and lunar ephemeris](https://ssd.jpl.nasa.gov/planets/eph_export.html) supplies the Sun, Mercury, Venus and the centres of mass of the other planetary systems, including Pluto’s. An ephemeris tabulates positions over time. The original file also gives separate offsets for Earth and the Moon. The visualiser recovers Earth’s displacement from the Earth–Moon centre of mass using the Earth-to-Moon mass ratio of 81.30056822149722 in this solution. For Mars through Pluto, [the moon module](MOONS.md) supplies the offsets from each system’s centre of mass to its planet. The closed guides use the planet’s current position and a velocity estimated from the ephemeris. For Mars through Pluto that velocity follows the system centre.
 
 [pack.py](src/planet-data/pack.py) reads the original position polynomials and fits shorter tables for the interactive dates. Each interval stores three sequences of Chebyshev coefficients, one per coordinate. Rounding these coefficients to 10 m and constraining adjacent intervals to agree at their endpoints keeps the data small and motion continuous. The browser evaluates the polynomials in double precision and subtracts the Sun’s position. See [Park and colleagues (2021)](https://doi.org/10.3847/1538-3881/abd414) for the underlying dynamical model.
 
 Across 621,920 comparisons, 65 per interval, the largest three-dimensional difference for any one packed vector was **0.172 km**. This figure precedes the subtraction of the Sun’s position and any correction for moons. The tests separately check the final Earth and Moon positions and planetary system coordinates at selected epochs.
 
-Parts of long orbit guides extend beyond the displayed clock range. For those parts of the planetary guides, the model uses [Astronomy Engine 2.1.19](https://github.com/cosinekitty/astronomy/tree/61dc07020aaa6885d2c7f688a4d82beaf6edb9ef) by Don Cross, including its planetary series and Pluto integration. Its [vendored ES module](src/planet-data/astronomy.js) includes the MIT licence.
+For times outside the planetary tables, the fallback calculation uses [Astronomy Engine 2.1.19](https://github.com/cosinekitty/astronomy/tree/61dc07020aaa6885d2c7f688a4d82beaf6edb9ef) by Don Cross, including its planetary series and Pluto integration. Its [vendored ES module](src/planet-data/astronomy.js) includes the MIT licence.
 
 ## Dwarf planets, asteroids and Comet 67P
 
@@ -40,7 +40,7 @@ The 1959 encounter between Jupiter and Comet 67P illustrates a problem with coar
 
 On an independent grid of **17,775 Horizons positions**, the median difference was 0.027 km and the largest was 0.734 km. On the 8,704 withheld close-encounter samples the largest difference was 0.103 km. Later solutions can change the trajectories. The software cannot predict encounters safely.
 
-Bennu’s published trajectory begins on 2 January 1900 TDB. The first day of the clock uses a short polynomial extrapolation. The far ends of orbit guides can use coarser heliocentric fits. Where a guide extends beyond the available data for Bennu or Eris, it continues on the reference ellipse translated to meet the last available position.
+Bennu’s published trajectory begins on 2 January 1900 TDB. The first day of the clock uses a short polynomial extrapolation. The orbital guide uses the current position and estimated velocity, so it needs only a short interval around the displayed time.
 
 ## Size and rotation
 

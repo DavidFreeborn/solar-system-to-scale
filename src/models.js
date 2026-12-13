@@ -6,6 +6,7 @@ import {minorModel} from './minor/index.js'
 import vert from './body.vert'
 import frag from './body.frag'
 import ring from './ring.frag'
+import {ranges} from './rings.js'
 
 const asSet=s=>new Set(s.split(' '))
 export const scanned=asSet('phobos deimos mimas pan atlas prometheus pandora epimetheus janus hyperion phoebe thebe amalthea larissa proteus nix hydra itokawa arrokoth comet')
@@ -28,13 +29,6 @@ export function mapFor(id){
 const air={earth:[0x6bbaff,.88],venus:[0xffd693,.36],titan:[0xffad42,.47],mars:[0xff7843,.22],jupiter:[0xffd7af,.14],saturn:[0xffe2ae,.17],uranus:[0x86faff,.2],neptune:[0x80caff,.21]}
 const tint={charon:0xffecd8,pan:0xdecdb0,atlas:0xd2b899,prometheus:0xd7b591,pandora:0xede1c9,epimetheus:0xd9c9b5,janus:0xcebfaa,phoebe:0x958d86,proteus:0xa69e95,larissa:0x877970,arrokoth:0xf6d9c5,comet:0xebe1d3,phobos:0xe2c7ad,deimos:0xe3cdb8,itokawa:0xf2e4d2,vesta:0xa29d99,titan:0xffb655,haumea:0xcac5bc,eris:0xd8d6d2,makemake:0xb67855}
 const power={charon:1.45,pluto:1.38,earth:1.14,moon:1.18,saturn:1.00,enceladus:1.65,rhea:1.25,tethys:1.3,dione:1.4,triton:1.42,comet:3.4,arrokoth:3.7,itokawa:5,hyperion:.78,bennu:1.8,titan:1.9,oberon:1.05,umbriel:1.3}
-export const ranges={
-  saturn:[[74658,136770,1],[140185,140255,.23]],
-  haumea:[[2252,2322,.5]],
-  jupiter:[[100000,122400,.008],[122400,129100,.035],[129100,181350,.004],[181350,221900,.002]],
-  uranus:[[37850,41350,.018],[44714,44722,.52],[45656,45666,.5],[48298,48302,.5],[51114,51184,.62]],
-  neptune:[[41000,43000,.016],[53160,53240,.22],[53200,57200,.014],[62925.5,62940.5,.35]]
-}
 const dir='./assets/maps/'
 const loader=new T.TextureLoader()
 async function load(name,flip=true,color=true){

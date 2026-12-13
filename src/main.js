@@ -5,6 +5,7 @@ import {openHistory,closeHistory} from './history/index.js'
 import {population} from './minor/index.js'
 import {available} from './missions.js'
 import {sky} from './sky/index.js'
+import {moonMap} from './moonMap.js'
 import {layers} from './layers.js'
 import {events,moments} from './events.js'
 import {models,scanned,partial} from './models.js'
@@ -19,10 +20,13 @@ try{
   throw error
 }
 let dirty=true
-function invalidate(){dirty=true}
-const universe=models(scene,invalidate),background=sky(scene,invalidate),orbits=paths(scene),markers=labels(el('labels'),go)
+function invalidate(){dirty=true;historyHost?.redraw?.()}
+let historyHost
+const inset=moonMap(go,invalidate)
+const universe=models(scene,invalidate),background=sky(scene,invalidate),orbits=paths(scene),markers=labels(el('labels'),go,inset.open)
+historyHost={renderer,scene,universe,background,resize}
 const params=new URLSearchParams(location.search)
-const layer=layers(invalidate),belt=population(scene,invalidate)
+const layer=layers(invalidate,visitLayer),belt=population(scene,invalidate)
 let historical=false,modernHash='',event=null,previousView='earth',routing=false
 const held=new Set()
 let jd=clamp(toJD(Date.now()),first,last)
@@ -37,12 +41,16 @@ const rates=[
 const dateFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'2-digit',month:'short',year:'numeric'})
 const kind={planet:'Planet',star:'Star',moon:'Moon',dwarf:'Dwarf planet',asteroid:'Asteroid',comet:'Comet',craft:'Spacecraft',kuiper:'Kuiper belt object'}
 const quick=['sun',...major,'pluto','charon']
-const routes=['system','inner','belt','outer','probes','pluto-charon',...Object.keys(views).filter(k=>k.endsWith('-moons')||k==='satellites')]
+const routes=['system','inner','belt','comets','outer','probes','pluto-charon',...Object.keys(views).filter(k=>k.endsWith('-moons')||k==='satellites')]
 function close(){document.querySelector('dialog[open]')?.close()}
 function open(id){
   close()
   const d=el(id)
-  d.showModal()
+  if(id==='view'){
+    el('options').setAttribute('aria-expanded','true')
+    if(innerWidth>=840&&innerHeight>=580)d.show()
+    else d.showModal()
+  }else d.showModal()
   d.scrollTop=0
 }
 function button(parent,name,id){
@@ -68,7 +76,7 @@ function search(){
   }
   const ids=bs=>bs.map(b=>b.id)
   section('Sun and planets',['sun',...major])
-  section('Views',['system','inner','belt','outer','probes','pluto-charon','earth-moons','satellites'])
+  section('Views',['system','inner','belt','comets','outer','probes','pluto-charon','earth-moons','satellites'])
   section('Earth satellites',ids(all.filter(b=>b.kind==='craft'&&!b.mission)))
   section('Space missions',ids(all.filter(b=>b.mission)))
   section('Dwarf planets',ids(all.filter(b=>b.kind==='dwarf').sort((a,b)=>a.a-b.a)))
@@ -87,8 +95,29 @@ function find(){
 el('query').oninput=search
 el('query').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();([...el('results').querySelectorAll('button')].find(b=>b.dataset.go===el('query').value.trim().toLowerCase())||$('#results button'))?.click()}}
 el('find').onclick=el('current').onclick=find
-el('overview').onclick=()=>go('system')
-el('options').onclick=()=>open('view')
+function system(){
+  close()
+  layer.setNatural(false);layer.show(0,'planet');layer.show(1,'planet')
+  go('system')
+}
+el('home').onclick=el('overview').onclick=system
+el('options').onclick=()=>el('view').open?close():open('view')
+el('view').onclose=()=>el('options').setAttribute('aria-expanded','false')
+document.addEventListener('pointerdown',e=>{
+  if(el('view').open&&!el('view').matches(':modal')&&!e.target.closest('#view,#options'))el('view').close()
+},true)
+function visitLayer(key){
+  close()
+  if(key==='system')return system()
+  if(key==='nearby'){
+    const id=cam.b.kind==='moon'?cam.b.parent:cam.b.id
+    key=views[id+'-moons']&&!cam.free?id+'-moons':'jupiter-moons'
+    layer.show(0,'moon');layer.show(1,'moon')
+  }
+  go(key)
+}
+el('legend').onclick=()=>open('key')
+for(const id of ['belt','comets','outer'])button(el('keyLinks'),views[id].name,id)
 el('events').onclick=el('moreEvents').onclick=()=>open('moments')
 el('models').onclick=()=>showHistory()
 el('fromHere').onclick=()=>pickObserver()
@@ -117,13 +146,13 @@ function resize(){
 }
 function bounds(){
   const s=stage.getBoundingClientRect()
-  boxes=['caption','zoom','scale','tools'].map(id=>{
+  boxes=['caption','zoom','scale','tools','legend','magnifier'].map(id=>{
     const r=el(id).getBoundingClientRect()
     return {left:r.left-s.left,right:r.right-s.left,top:r.top-s.top,bottom:r.bottom-s.top}
   })
 }
-new ResizeObserver(resize).observe(stage)
-new ResizeObserver(bounds).observe(el('caption'))
+new ResizeObserver(()=>{if(!historical)resize()}).observe(stage)
+for(const id of ['caption','tools','legend','magnifier'])new ResizeObserver(()=>{bounds();invalidate()}).observe(el(id))
 
 function refresh(){
   $('#toggle use').setAttribute('href',run?'#pause':'#play')
@@ -133,9 +162,14 @@ function refresh(){
   rate.replaceChildren(...rates.map(([value,label])=>new Option((sign<0?'− ':'')+label,value,false,speed===value)))
   invalidate()
 }
+const earthSatellites=[byId.iss,byId.hubble,byId.chandra]
+function selectedTracks(){
+  if(cam.free)return []
+  return [cam.b,cam.observer,views[cam.id]?.target,...(cam.id==='satellites'?earthSatellites:[])].filter(Boolean)
+}
 function toggle(){
   if(!run&&(jd<=first||jd>=last))sign=jd===first?1:-1
-  if(!run)for(const b of [cam.b,cam.observer,views[cam.id].target]){
+  if(!run)for(const b of selectedTracks()){
     if(b&&jd===b.end)sign=-1
     if(b&&jd===b.start)sign=1
   }
@@ -150,7 +184,7 @@ el('date').onclick=()=>{
 function setDate(value){
   jd=clamp(value,first,last);prev=performance.now()
   locate(jd);refresh();close()
-  if(!cam.free&&[cam.b,cam.observer,views[cam.id]?.target].some(b=>b?.missing))go('system',true)
+  if(selectedTracks().some(b=>b.missing))go(cam.id==='satellites'?'earth':'system',true)
   else if(event){event=null;caption();history.replaceState(null,'',cam.observer?observerHash():'#'+cam.id)}
 }
 $('#calendar form').onsubmit=e=>{
@@ -184,7 +218,7 @@ function moment(row,record=true){
       cam.az=Math.atan2(l.y,l.x);cam.el=.20
       layer.setNatural(true)
     }else{
-      layer.show(0,'minor');layer.show(1,'minor')
+      layer.show(0,'comet');layer.show(1,'comet')
     }
   }
   if(record)history.pushState(null,'','#event/'+key)
@@ -199,6 +233,7 @@ function observe(from,to,angle=0,record=true){
   close()
   if(record)event=null
   const diameter=Math.asin(Math.min(1,b.r/a.pos.distanceTo(b.pos)))*360/Math.PI
+  inset.close()
   cam.observe(a,b,angle||clamp(diameter*1.7,.001,100))
   if(auto)speed=60
   layer.setNatural(true)
@@ -233,10 +268,10 @@ function showHistory(key,record=true){
     if(record)history.pushState(null,'','#history/'+(key||'antikythera'))
     historical=true;held.clear()
   }
-  openHistory(key)
+  openHistory(key,historyHost)
 }
 window.addEventListener('historyclose',()=>{
-  historical=false;prev=performance.now()
+  historical=false;prev=performance.now();resize()
   if(!routing)history.replaceState(null,'',modernHash||'#earth')
   invalidate()
 })
@@ -250,13 +285,13 @@ function size(b){return km(2*b.r,b.r>=1000?5:4)}
 function caption(){
   const v=views[cam.id],b=cam.b, links=el('links')
   layer.setObserver(!!cam.observer)
-  const title=cam.free?'Free view':cam.observer?short(b):v.extent?v.name:short(b)
+  const title=cam.free?'':cam.observer?short(b):v.extent?v.name:short(b)
   el('eventName').hidden=!event
   el('eventName').textContent=event||''
   el('release').hidden=!!cam.free
-  el('scale').title=cam.free||cam.observer?'Angular width at the centre of the view':'Scale at the distance of '+b.name
+  el('scale').title=cam.observer?'Angular width at the centre of the view':cam.free?'Scale at the current focus distance':'Scale at the distance of '+b.name
   links.dataset.id=cam.id
-  el('title').textContent=title;el('current').textContent=title
+  el('title').textContent=title;el('current').textContent=title||'Find an object'
   el('details').hidden=!!v.extent||!!cam.free
   el('measure').textContent=v.extent?'':dim(b)+' '+size(b)
   links.replaceChildren()
@@ -267,9 +302,8 @@ function caption(){
   }
   if(cam.free){
     el('measure').textContent=''
-    action('Return to '+views[previousView].name,()=>go(previousView))
-    action('Look from…',pickObserver)
-    action('Find',find)
+    action('Solar System',system)
+    action('Back to '+views[previousView].name,()=>go(previousView))
   }else if(cam.observer){
     el('measure').textContent='From '+short(cam.observer)
     action('Change view',pickObserver);action('Go to '+short(b),()=>go(b.id))
@@ -283,11 +317,14 @@ function caption(){
     add(cam.id==='inner'?'system':'inner')
     add(cam.id==='outer'?'system':'outer')
     if(cam.id==='outer')add('pluto-charon')
-    else if(cam.id==='belt')add('ceres')
-    else add('belt')
+    else if(cam.id==='belt'){add('ceres');add('vesta')}
+    else if(cam.id==='comets'){add('halley-orbit','Halley');add('comet-orbit','67P')}
+    else {add('belt');add('comets')}
   }else if(v.extent){
     add(b.id)
-    if(b===byId.earth)add(cam.id==='satellites'?'earth-moons':'satellites',''+(cam.id==='satellites'?'Earth & Moon':'Satellites'))
+    if(cam.id==='satellites'){
+      add('iss','ISS');add('hubble','Hubble');add('chandra-orbit','Chandra')
+    }else if(b===byId.earth)add('satellites','Satellites')
     else add('system','All planets')
   }else if(['pluto','charon'].includes(b.id)){
     add('pluto-charon');add(b.id==='charon'?'pluto':'charon')
@@ -322,6 +359,7 @@ function caption(){
   bounds()
 }
 function go(id,instant=false,record=true,keepEvent=false){
+  inset.close()
   if(!keepEvent){
     if(event||cam.observer)layer.setNatural(false)
     event=null
@@ -329,7 +367,7 @@ function go(id,instant=false,record=true,keepEvent=false){
   if(!Object.hasOwn(views,id))id='earth'
   if(cam.id!==id&&el('fill').dataset.temporary){el('fill').checked=false;delete el('fill').dataset.temporary}
   const active=views[id].target||views[id].body
-  if(id==='satellites'&&family('earth').some(b=>b.missing)){
+  if(id==='satellites'&&earthSatellites.some(b=>b.missing)){
     jd=toJD(Date.UTC(2026,11,13,12));run=false;prev=performance.now();locate(jd);instant=true
   }
   if(!available(active,jd)){
@@ -342,9 +380,11 @@ function go(id,instant=false,record=true,keepEvent=false){
   if(views[id].target){
     layer.show(1,groupOf(active));layer.show(0,groupOf(active))
   }
-  if(id==='belt'){layer.show(0,'minor');el('belts').checked=true}
-  if(id==='probes')layer.show(0,'craft')
-  if(id==='satellites'){layer.show(0,'craft');layer.show(1,'craft')}
+  if(id==='belt'){layer.show(0,'asteroid');el('belts').checked=true;el('trojans').checked=true}
+  if(id==='comets'){layer.show(0,'comet');layer.show(1,'comet')}
+  if(id.endsWith('-moons')||id==='pluto-charon'){layer.show(0,'moon');layer.show(1,'moon')}
+  if(id==='probes'){layer.show(0,'probe');layer.show(1,'probe')}
+  if(id==='satellites'){layer.show(0,'satellite');layer.show(1,'satellite')}
   if(auto)speed=views[id].speed
   if(record&&location.hash!=='#'+id)history.pushState(null,'','#'+id)
   caption();refresh()
@@ -370,7 +410,7 @@ window.addEventListener('hashchange',()=>route())
 function free(){
   if(cam.free||!cam.origin)return
   previousView=cam.id
-  cam.detach();event=null;caption();invalidate()
+  cam.detach();event=null;cam.hover=null;caption();invalidate()
 }
 el('release').onclick=free
 function cycle(direction){
@@ -479,24 +519,43 @@ el('minus').onclick=()=>{cam.zoom(2);invalidate()}
 el('fitView').onclick=()=>{
   if(event)moment(moments.find(r=>r[1]===event),false)
   else if(cam.observer)observe(cam.observer.id,cam.b.id)
+  else if(cam.free)system()
   else go(cam.id)
 }
 window.addEventListener('keyup',e=>held.delete(e.key.toLowerCase()))
 window.addEventListener('blur',()=>held.clear())
 window.addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&el('view').open&&!el('view').matches(':modal')){e.preventDefault();close();return}
+  if(e.key==='Escape'&&inset.visible&&!$('dialog[open]')){inset.close();return}
   if(e.altKey||e.ctrlKey||e.metaKey||$('dialog[open]')||e.target.matches('input,select'))return
   if('wasdqe'.includes(e.key.toLowerCase())&&e.key.length===1){
     e.preventDefault();free();held.add(e.key.toLowerCase());invalidate();return
   }
   const actions={
     Escape:free,l:()=>el('labelToggle').click(),o:()=>el('pathToggle').click(),n:()=>el('natural').click(),
-    ' ':toggle,'/':find,Home:()=>go('system'),f:el('fitView').onclick,'+':()=>cam.zoom(.6),'=':()=>cam.zoom(.6),'-':()=>cam.zoom(1/.6),
+    ' ':toggle,'/':find,Home:system,f:el('fitView').onclick,'+':()=>cam.zoom(.6),'=':()=>cam.zoom(.6),'-':()=>cam.zoom(1/.6),
     ArrowLeft:()=>cam.turn(-22,0),ArrowRight:()=>cam.turn(22,0),ArrowUp:()=>cam.turn(0,-22),ArrowDown:()=>cam.turn(0,22)
   }
   if(e.key===' '&&e.target.matches('button'))return
   if(Object.hasOwn(actions,e.key)){e.preventDefault();actions[e.key]();invalidate()}
 })
 function text(node,value){if(node.textContent!==value)node.textContent=value}
+let previousKey=''
+function legend(field){
+  const list=[['main','Main belt'],['trojans','Jupiter’s Trojans'],['outer','Beyond Neptune']]
+  const visible=field?list.filter((entry,i)=>field.getComponent(i)>.035):[]
+  const key=visible.map(([id])=>id).join('/')
+  if(key===previousKey)return
+  previousKey=key
+  const box=el('legend')
+  box.hidden=!visible.length;box.replaceChildren()
+  for(const [id,name] of visible){
+    const label=document.createElement('span')
+    label.innerHTML='<i class="dot '+id+'"></i>'+name
+    box.append(label)
+  }
+  bounds()
+}
 function draw(now,elapsed){
   locate(jd)
   if(cam.observer)lightTime(cam.observer,jd)
@@ -516,9 +575,13 @@ function draw(now,elapsed){
     height:cam.h,width:cam.w,dpr:renderer.getPixelRatio(),exposure:2**Number(el('exposure').value)})
   const fill=el('fill').checked&&!natural
   universe.render(all,origin,dist,jd,fill,natural,renderer.capabilities.maxTextureSize)
-  belt(cam,jd,!natural&&!cam.observer&&el('belts').checked)
+  const field=belt(cam,jd,!natural&&!cam.observer&&{
+    main:el('belts').checked,trojans:el('trojans').checked,outer:el('beyond').checked
+  })
+  legend(field)
   orbits(cam,jd,lines.on,lines)
   markers(cam,names.on,boxes,names)
+  inset.draw(cam,jd,names.on&&names.moon,lines.on&&lines.moon)
   renderer.render(scene,cam.camera)
   const t=toDate(jd)
   text($('#date span'),dateFmt.format(t));text($('#date span+span'),t.toISOString().slice(11,19)+' UTC')
@@ -529,7 +592,7 @@ function draw(now,elapsed){
   else if(b.state==='error')status='Could not load '+b.name+'. Reload to try again.'
   else if(fill)status='Inspection light on'
   else if(jd===last||jd===first)status='Date limit reached'
-  else if([b,cam.observer,views[id].target].some(x=>x&&(jd===x.end||jd===x.start)))status='End of available track'
+  else if(selectedTracks().some(x=>jd===x.end||jd===x.start))status='End of available track'
   else if(!cam.moving&&b.screen.r>5&&b.obscured<.001)status='In shadow'
   const v=views[id]
   if(v.target&&!cam.free)text(el('measure'),v.target.mission?dateFmt.format(toDate(v.target.start))+' – '+dateFmt.format(toDate(v.target.end)):timeSpan(v.target.period)+' per orbit')
@@ -549,10 +612,8 @@ function loop(now){
   const delta=Math.max(0,now-prev)
   if(run){
     jd=clamp(jd+sign*speed*delta/86400000,first,last)
-    if(!cam.free){
-      for(const b of [cam.b,cam.observer,views[cam.id]?.target]){
-        if(b&&!available(b,jd)){jd=clamp(jd,b.start,b.end);run=false;refresh()}
-      }
+    for(const b of selectedTracks()){
+      if(!available(b,jd)){jd=clamp(jd,b.start,b.end);run=false;refresh()}
     }
     if(jd===first||jd===last){run=false;refresh()}
   }
@@ -564,7 +625,7 @@ canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();message.hidden
 canvas.addEventListener('webglcontextrestored',invalidate)
 if(params.has('review'))window.solarReview={
   go:id=>go(id,true),setDate,view:()=>({id:cam.id,jd,auto,speed,run,sign,az:cam.az,el:cam.el,dist:cam.dist,scale:cam.scale,moving:cam.moving||dirty||!!cam.flight,
-    free:cam.free,origin:cam.origin?.toArray(),natural:layer.natural,observer:cam.observer?.id,historical,state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
+    free:cam.free,paths:scene.children.filter(x=>x.name.startsWith('orbit-')&&x.visible).map(x=>x.name.slice(6)),origin:cam.origin?.toArray(),natural:layer.natural,observer:cam.observer?.id,historical,state:cam.b.state,objects:all.map(b=>({id:b.id,state:b.state,visible:b.model?.visible,screen:b.screen,shadow:b.obscured}))})
 }
 requestAnimationFrame(loop)
 

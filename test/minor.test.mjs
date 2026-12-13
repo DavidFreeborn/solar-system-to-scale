@@ -124,7 +124,7 @@ test('Population is lazy, switches off independently and fades away on approach'
   const cam={dist:26*149597870.7,origin:new Vector3(0,0,26*149597870.7),focal:1190}
   let wake
   const ready=new Promise(resolve=>wake=resolve)
-  const load=t.mock.method(globalThis,'fetch',async()=>new Response(data('belts')))
+  const load=t.mock.method(globalThis,'fetch',async url=>new Response(data(url.includes('trojans')?'trojans':'belts')))
   const draw=population(scene,wake)
   draw(cam,2451545,false)
   assert.equal(load.mock.callCount(),0)
@@ -138,5 +138,6 @@ test('Population is lazy, switches off independently and fades away on approach'
   assert.equal(layer.visible,false)
   draw({...cam,dist:40000},2451545,true)
   assert.equal(layer.visible,false)
-  assert.equal(load.mock.callCount(),1)
+  assert.equal(load.mock.callCount(),2)
+  assert.match(load.mock.calls[1].arguments[0],/trojans\.bin$/)
 })
