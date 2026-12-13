@@ -5,7 +5,8 @@ const jpl=['JPL · Planetary periods','https://ssd.jpl.nasa.gov/planets/phys_par
 const distances=['JPL · Orbital elements','https://ssd.jpl.nasa.gov/planets/approx_pos.html']
 const revised=['Ramasubramanian, Srinivas and Sriram · Nīlakaṇṭha’s revision (PDF)','https://iks.iitgn.ac.in/wp-content/uploads/2016/02/The-Traditional-Indian-Planetary-Model-and-its-Revision-by-Nilakantha-Somayaji-K-Ramasubramanian-MD-Srinivas-MS-Sriram-2011.pdf']
 const cop='https://www.reed.edu/math/wieting/mathematics537/DeRevolutionibus.pdf'
-const comparison=['Ragep · The Mercury models of Ibn al-Shāṭir and Copernicus','https://doi.org/10.1017/S0957423918000085']
+const early='https://themcclungs.net/physics/curriculum/files/Astronomy/Commentariolus%20Text.pdf'
+const comparison=['Nikfahm-Khubravan and Ragep · The Mercury models of Ibn al-Shāṭir and Copernicus','https://doi.org/10.1017/S0957423918000085']
 const ancient=['C. M. Linton · The Ptolemaic universe, pp. 52–85 (PDF)','https://web.math.princeton.edu/~eprywes/F22FRS/Linton/From_Eudoxus_to_Einstein_A_History_of_Mathematical..._----_%283_The_Ptolemaic_universe%29.pdf#page=33']
 const pair=['University of Virginia · The Ṭūsī couple','https://galileoandeinstein.phys.virginia.edu/more_stuff/Applets/Tusi%20Couple/tusi_couple.html']
 const linton=['C. M. Linton · From Eudoxus to Einstein, chapters 4–5 (book details, PDF)','https://assets.cambridge.org/97805218/27508/frontmatter/9780521827508_frontmatter.pdf']
@@ -52,7 +53,7 @@ const diagrams=[
       'Earth stands still. Each of the five planets rides an epicycle, a circle whose centre travels on a larger circle.',
       'The centre of the Moon’s large circle turns around Earth. The epicycle changes direction as the Moon gains on the Sun.',
       'Mercury’s large circle has a moving centre. A smaller circle carries its centre backwards once a year.',
-      'The centre of Venus’s epicycle keeps pace with the mean Sun, so Venus stays near the Sun in our sky.',
+      'The centre of Venus’s epicycle keeps pace with the Sun’s average motion, so Venus stays near the Sun in our sky.',
       'Earth lies slightly off centre in the Sun’s circle. This makes the Sun appear to change speed along the zodiac.',
       'When Mars passes near Earth, its motion on the small circle briefly reverses its direction across the sky.',
       'Seen from the equant, the centre of Jupiter’s epicycle turns at a steady rate.',
@@ -61,7 +62,8 @@ const diagrams=[
       'The shell of Mercury meets those of the Moon and Venus. Ptolemy’s figures leave a gap between Venus and the Sun.'
     ],
     text:[
-      'The five planetary constructions use the radii, offsets and directions of apogee reported for the Almagest. Seen from a point called the equant, the centre of each epicycle turns uniformly. The large circle is called the deferent.',
+      'Each epicycle is a circle whose centre moves on a larger circle, the deferent. Seen from a point called the equant, that centre turns at a steady rate. The radii, offsets and directions of greatest distance follow the Almagest.',
+      'Ptolemy used the Sun’s average motion to set the pace of the epicycle centres of Mercury and Venus. For Mars, Jupiter and Saturn, it sets the pace of the final arm. The Sun itself moves on an off-centre circle.',
       'Mercury adds a rotating crank. The Moon uses the second lunar theory, with a moving centre and the opposite point that determines how the epicycle turns. The Sun follows an off-centre circle.',
       'That gives six body-carrying epicycles in the longitude models, one each for the five planets and the Moon. The circles moving the centres of Mercury’s and the Moon’s deferents have a different job.',
       'The angular rates come from the Almagest. The planetary views add a trail. The drawing leaves out latitude, daily rotation and the tables for particular dates.',
@@ -92,19 +94,20 @@ const diagrams=[
     ...basic,key:'ibn',name:'Ibn al-Shāṭir',date:'14th century',centre:'Earth',wiki:wiki('Ibn_al-Shatir'),options:[...bodies,'Ṭūsī couple'],
     flatModes:[8],speeds:{8:9},scale:separate,scales:{8:'The small circle has half the diameter of the large one.'},
     lines:[
-      'Nested circles carry each body around Earth. The Moon and Sun each use two epicycles. The outer planets each use three.',
-      lunar,
-      'Two small circles at the end of Mercury’s arm move the planet back and forth along a straight line.',
-      'Two small circles carry the centre of Venus’s large epicycle. The first arm stays parallel to the line of apsides.',
-      'The mean Sun travels steadily around Earth on the dashed blue circle. Two epicycles give the true Sun’s gold path.',
-      'The first two epicycles replace Ptolemy’s equant. The third produces the loop of Mars.',
-      'The final arm turns once a year, in step with the mean Sun.',
-      'The two small inner circles change the speed of Saturn’s epicycle as seen from Earth.',
+      'The mean Sun is an imaginary point that circles Earth at a steady rate. It carries the first of two epicycles that locate the true Sun.',
+      'The angle between the mean Sun and the Moon’s main arm sets the turn of the second lunar epicycle.',
+      'The mean Sun sets the pace of Mercury’s main circle. Two rolling circles move the planet along its final arm.',
+      'The mean Sun sets the pace of Venus’s main circle. Two small epicycles carry the centre of the large one.',
+      'The mean Sun marks where the first epicycle begins. The second carries the true Sun, which appears to speed up and slow down.',
+      'Two small epicycles carry a larger one. Its arm turns with the mean Sun and makes Mars loop back in the sky.',
+      'The final arm points in the direction of the mean Sun. Its steady yearly turn makes Jupiter appear to reverse course.',
+      'Saturn rides the third epicycle. Its arm turns with the mean Sun, so Saturn makes a loop roughly once a year.',
       'Two equal arms vary the length of Mercury’s epicycle radius. As they turn in opposite directions, the endpoint moves along a straight line.'
     ],
     text:[
-      'Ibn al-Shāṭir, a timekeeper in Damascus, built a system of uniform rotations. The first two epicycles of each outer planet have radii in the ratio three to one. Venus has its own pair of radii. Mercury adds a Ṭūsī couple to change the length of its arm.',
-      'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. Their combined effect varies over the lunar month. The centre of the Sun’s first epicycle moves uniformly about Earth. This point is the mean Sun. The true Sun follows the gold path traced by the second epicycle.',
+      'Ibn al-Shāṭir, a timekeeper in Damascus, explained changes in apparent speed by combining steady rotations. An epicycle is a circle whose centre travels around another circle. Here the Sun and Moon each need two, and each of the five planets needs three.',
+      'The mean Sun is an imaginary point that circles Earth evenly once a year. It gives the position of the first solar epicycle’s centre. The two epicycles carry the true Sun ahead of this point or behind it. The same steady yearly motion governs one arm of each planetary model.',
+      'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. The first two epicycles of each outer planet have radii in the ratio three to one. Venus has its own pair. Mercury adds two opposite rotations to change the length of its final arm.',
       'An epicycle can carry the centre of the next one. Al-Ṭūsī had already used extra epicycles to replace the equant in the 13th century. The Ṭūsī couple shows how a point can move along a straight line through two rotations.',
       'The Sun and Moon use the rates given by Roberts. The five planets use Almagest rates for comparison. The diagrams use illustrative directions of apogee with a slow drift. They leave out latitude.',
       scheme
@@ -114,44 +117,66 @@ const diagrams=[
   {
     ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',centre:'Earth',scale:spacing,scales:{1:proportions,9:'The five rings show steps in the calculation. Blue marks the mean Sun’s direction.'},wiki:wiki('Nilakantha_Somayaji'),options:['Whole system','Orbit ratios',...order,'Mars in four steps'],
     lines:[
-      'The mean Sun circles Earth on the dashed blue path. It is the moving centre of five planetary circles. Gold marks the true Sun.',
-      'The five planetary circles share a moving centre, the mean Sun. It circles Earth along the dashed blue path.',
-      'The Moon circles Earth once a month. The mean Sun takes a year to follow the dashed blue path around Earth.',
-      'Mercury’s circle is centred on the mean Sun. The dashed blue path shows how that centre moves round Earth.',
-      'Venus circles the moving mean Sun. The line from Earth to Venus gives its direction in the sky.',
-      'The mean Sun follows the dashed blue circle at a steady rate. The true Sun follows the gold path, sometimes ahead and sometimes behind.',
+      'The five planetary circles need a centre that moves steadily around Earth. The mean Sun is that imaginary point. The true Sun varies in speed.',
+      'The mean Sun marks the moving centre of all five planetary circles. Its annual motion carries them round Earth.',
+      'The Moon circles Earth directly. The mean Sun carries the five planetary circles round Earth once a year.',
+      'The mean Sun carries Mercury’s circle round Earth. The small epicycle corrects Mercury’s position on that circle.',
+      'Venus circles the mean Sun, which moves steadily round Earth. The line from Earth to Venus gives its direction in the sky.',
+      'The mean Sun gives a steady reference for measuring changes in the true Sun’s position. The short arm shows the correction.',
       'The mean Sun carries Mars’s circle around Earth. The line from Earth to Mars gives its direction in the sky.',
-      'Jupiter circles the moving mean Sun. The small correction circle changes radius as Jupiter moves.',
-      'Saturn’s circle is centred on the mean Sun. The offset between the mean Sun and the true Sun changes during the year.',
-      'Read outwards from the mean direction of Mars. Two half corrections guide two full ones. The final spoke points to Mars.'
+      'The mean Sun marks the moving centre of Jupiter’s circle. The small epicycle changes radius as Jupiter moves.',
+      'The mean Sun carries Saturn’s circle around Earth. Its centre moves steadily even as the true Sun changes speed.',
+      'The direction of the mean Sun enters the second and fourth corrections. Read outwards to find the final direction of Mars.'
     ],
     text:[
       'Earth is fixed. The mean Sun is an imaginary point that travels at a steady rate round Earth once a year. The blue diamond marks this point. It serves as the moving centre for the five planetary circles. The Moon circles Earth directly.',
-      'The true Sun is where the model places the visible Sun. Its gold path lies close to the dashed blue circle. A small offset between the two positions changes the Sun’s apparent speed and distance from Earth. The inset magnifies the gap without changing the geometry.',
+      'The true Sun is where the model places the visible Sun. The small circle on the dashed blue path gives the correction to the Sun’s position. Its radius varies, and the arm always points in the same direction. The true Sun follows the gold path. The inset magnifies the gap.',
       'This drawing follows Ramasubramanian, Srinivas and Sriram’s reading of Nīlakaṇṭha’s commentary on Āryabhaṭa. His Tantrasaṅgraha gives the rates and corrections.',
       'The small circle on each planet’s path gives the first correction, called manda. The line from Earth to the corrected planet gives the second change in direction, called śīghra. The second step uses the changing distance from the mean Sun.',
       'The whole system shows the two-step geometry. The separate Mars diagram shows the four-step method in the text for the three outer planets. The first view compresses distances. Orbit ratios restores the planetary distance scale. We omit latitude.'
     ],refs:[['Ramasubramanian and Sriram · Tantrasaṅgraha, §§2.26–28 (PDF)','https://www.ms.uky.edu/~sohum/ma330/files/chennai_talks/Tantrasangraha%20%20-%20Ramasubramanian_Sriram%20%282011%29.pdf#page=167'],revised]
   },
   {
-    ...basic,key:'copernicus',name:'Nicolaus Copernicus',date:'1543',centre:'Sun',scale:spacing,scales:{1:proportions},wiki:wiki('Nicolaus_Copernicus'),options:planets,
+    ...basic,key:'commentariolus',name:'Copernicus’s first model',date:'By 1514',centre:'Sun',scale:spacing,scales:{1:proportions},wiki:wiki('Commentariolus'),options:planets,start:629,
     lines:[
-      'Earth carries the Moon around the Sun. Small circles still correct the motions of the planets.',
+      'The five planets and the Moon each have two epicycles. The first carries the centre of the second, which carries the body.',
+      'Earth’s circle and the five planetary circles share a centre a little way from the Sun. Each planet keeps its two epicycles.',
+      'Two rolling circles move the first epicycle closer to the Sun and farther away. The second epicycle carries Mercury.',
+      'Venus’s first epicycle carries a smaller one. Its arm turns twice each Earth year.',
+      'Earth travels on a single circle. The distance from its centre to the Sun is one twenty-fifth of its radius.',
+      lunar,
+      'The first arm stays parallel to a fixed direction among the stars. The second turns twice during each circuit of Mars.',
+      'The first arm is three times as long as the second. Their combined motion changes Jupiter’s speed across the sky.',
+      'The second epicycle turns twice per circuit of Saturn. Earth’s own motion makes Saturn sometimes appear to go backwards.'
+    ],
+    text:[
+      'Copernicus circulated an early account of his system, now called the Commentariolus, by about 1514. Earth travels round the Sun and carries the Moon with it. A planet can seem to reverse course because we observe it from a moving Earth.',
+      'An epicycle is a circle whose centre travels on another circle. Each of the five planets and the Moon has two nested epicycles. Together they account for changes in speed and distance. Mercury has an additional pair of rolling circles that slide the centre of its first epicycle back and forth.',
+      'Watch the first epicycle of Mars. Its arm always points the same way because it turns backwards as fast as its centre goes forwards. The second arm turns twice during each circuit of the large circle.',
+      'Copernicus counted 34 circles in all. That figure includes Earth’s rotation and motions that tilt the orbits. This diagram shows the complete chains for longitude, the direction measured along the zodiac. It omits the tilts and the turning of Earth’s axis.',
+      'The radii follow Edward Rosen’s translation. For Mars we use its stated 29 months, considerably longer than the measured period. The Moon’s periods and the directions of the orbital axes are approximate. The starting positions are illustrative.',
+      'In On the Revolutions, published in 1543, Copernicus revised this construction. Compare Venus here with the moving centre in his later model.'
+    ],refs:[['Copernicus · Commentariolus, translated by Edward Rosen (PDF)',early],['Stanford Encyclopedia of Philosophy · Nicolaus Copernicus','https://plato.stanford.edu/entries/copernicus/'],comparison,jpl]
+  },
+  {
+    ...basic,key:'copernicus',name:'Nicolaus Copernicus',date:'1543',centre:'Sun',scale:spacing,scales:{1:proportions},wiki:wiki('Nicolaus_Copernicus'),options:planets,start:629,
+    lines:[
+      'Earth and the Moon each have two epicycles. Mars, Jupiter and Saturn each have one. Mercury slides across a small circle.',
       'The planetary circles now show the relative orbital sizes in Copernicus’s model. The Moon’s circle is enlarged.',
-      'Two opposite turns vary the radius of Mercury’s path. The centre of that path also moves.',
-      'The centre of Venus’s circle moves around a smaller circle twice in each Earth year.',
-      'Copernicus showed two ways to place Earth. Here two small epicycles give the same position as the moving centre in the whole system.',
+      'Two opposite turns slide Mercury across the diameter of its epicyclet. The centre of its large circle also moves.',
+      'Copernicus replaced Venus’s two earlier epicycles with a moving centre. It circles twice in each Earth year.',
+      'Two epicycles locate Earth. Copernicus showed that shifting the centre of the annual circle gives exactly the same position.',
       lunar,
       'As Earth overtakes Mars, the line of sight briefly turns backwards. A small epicycle also changes the motion of Mars.',
       'Jupiter’s small epicycle has a radius one third the distance between the centres of Jupiter’s and Earth’s large circles.',
       'Saturn’s small epicycle turns twice for each trip round the large circle.'
     ],
     text:[
-      'Copernicus kept epicycles. Earth’s motion explains the apparent backward loops of the outer planets. Each still needs a smaller epicycle to vary its speed. The Moon uses two epicycles.',
-      'The count depends on the book and on what counts as a circle. Copernicus revised his earlier scheme for On the Revolutions. In book III he shows how moving the centre of Earth’s orbit gives the same result as adding two epicycles. The Earth view shows this alternative.',
-      'Mercury and Venus each travel on a circle whose centre turns twice a year. Mercury also slides in and out along its radius. Two opposite rotations produce this motion.',
-      'The diagrams use the proportions and angular rates in books III to V. The periods of Mercury and the Moon are rounded. Orbit ratios restores the relative planetary distances. The lunar orbit is enlarged. The starting directions are illustrative. The diagram omits planetary latitude and the full tables for precession and slow changes of the apsides.'
-    ],refs:[['On the Revolutions, book III (PDF)',cop+'#page=190'],['On the Revolutions, book V (PDF)',cop+'#page=278'],['Aarhus University · Planetary models, tables 5.15–19 (PDF)','https://css.au.dk/fileadmin/CentreScienceStudies/2012_material/hosta002.pdf#page=76'],linton,comparison,['André Goddu · Relative orbital sizes (PDF)','https://bazhum.muzhp.pl/media/texts/organon/2006-tom-35/organon-r2006-t35-s43-57.pdf#page=7']]
+      'Copernicus kept epicycles, small circles whose centres travel on larger circles. Earth’s motion explains why the outer planets appear to reverse course. Each still rides a small epicycle that varies its speed.',
+      'In book III of On the Revolutions, Copernicus gives equivalent ways to locate Earth. Here the annual circle carries two nested epicycles. Their centres travel round the Sun in a year, but their arms change direction over thousands of years. Adding the same two offsets at the centre gives exactly the same position. The Moon has its own pair of epicycles around Earth.',
+      'Mercury and Venus each travel on a circle whose centre turns twice a year. The two epicycles that Venus had in the earlier Commentariolus have gone. Mercury also slides along the diameter of a small circle, called an epicyclet. Two opposite turns produce that motion.',
+      'This reconstruction shows the longitude constructions of books III to V, including the version of Mercury in chapter 25. Longitude measures direction along the zodiac. The lunar periods are rounded. Orbit ratios restores relative planetary distances. The diagram omits latitude, the full tables of slow changes and alternative constructions that serve the same purpose.'
+    ],refs:[['On the Revolutions, book III (PDF)',cop+'#page=190'],['On the Revolutions, book V (PDF)',cop+'#page=278'],['Venus and Mercury, book V, chapters 22–31 (PDF)',cop+'#page=313'],['Aarhus University · Planetary models, tables 5.15–19 (PDF)','https://css.au.dk/fileadmin/CentreScienceStudies/2012_material/hosta002.pdf#page=76'],linton,comparison,['André Goddu · Relative orbital sizes (PDF)','https://bazhum.muzhp.pl/media/texts/organon/2006-tom-35/organon-r2006-t35-s43-57.pdf#page=7']]
   },
   {
     ...basic,key:'tycho',name:'Tycho Brahe',date:'1588',centre:'Earth',scale:spacing,scales:{1:proportions},wiki:wiki('Tycho_Brahe'),options:['Whole system','Orbit ratios',...order],
@@ -191,4 +216,13 @@ const diagrams=[
     ],refs:[['NASA · Kepler’s laws','https://science.nasa.gov/solar-system/orbits-and-keplers-laws/'],distances,jpl]
   }
 ]
-export const models=diagrams.map(m=>({...m,title:m.name}))
+const systems={
+  eudoxus:'Geocentric',antikythera:'Geocentric dial',ptolemy:'Geocentric',
+  capella:'Partly geo-heliocentric',ibn:'Geocentric',nilakantha:'Geo-heliocentric',
+  commentariolus:'Heliocentric',copernicus:'Heliocentric',tycho:'Geo-heliocentric',
+  kepler:'Heliocentric',ellipse:'Heliocentric'
+}
+export const models=diagrams.map(m=>({
+  ...m,title:m.name,classification:systems[m.key],
+  cycles:['ptolemy','ibn','nilakantha','commentariolus','copernicus'].includes(m.key)
+}))

@@ -1,4 +1,5 @@
 import {ringPoints,hue} from './cosmos-geometry.js'
+import {cycleColour} from './epicycles.js'
 
 const inView=(p,w,h)=>p.depth>0&&p.x>=0&&p.y>=0&&p.x<=w&&p.y<=h
 const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
@@ -7,7 +8,7 @@ const separation=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
 // No model position or orbital radius is adjusted to make a circle visible.
 export function epicycleWindow(data,state,w,h,project,hits){
   if(w<255||h<170)return
-  const owner=state.focus||data.detail||({copernicus:'Mercury',ibn:'Moon'}[state.key])
+  const owner=state.focus||data.detail||({copernicus:'Mercury',commentariolus:'Mercury',ibn:'Moon'}[state.key])
   if(!owner)return
   // A moving eccentric centre (e.g. Copernicus's Venus) is not an
   // epicycle. It follows the Orbits switch and has its own colour.
@@ -16,19 +17,20 @@ export function epicycleWindow(data,state,w,h,project,hits){
   if(source.length&&state.epicycles===false)return
   if(!source.length&&moving)source.push(moving)
   if(!source.length)return
-  const cycles=source.map((circle,i)=>{
+  let wheel=0
+  const cycles=source.map(circle=>{
     const centre=project(circle.centre,circle.radius)
-    return {circle,centre,color:circle.movingCentre?'#a5cfff':i%2?'#83e5da':'#ffce78'}
+    return {circle,centre,color:circle.movingCentre||circle.guide?'#a5cfff':cycleColour(wheel++)}
   })
   // For nested circles prefer the small outermost correction. Include a
   // neighbouring parent or child at the same magnification when it fits.
-  const target=cycles.filter(c=>inView(c.centre,w,h)&&c.centre.r>0&&c.centre.r<19).at(-1)
+  const target=cycles.filter(c=>!c.circle.guide&&inView(c.centre,w,h)&&c.centre.r>0&&c.centre.r<19).at(-1)
   if(!target)return
   const group=cycles.filter(c=>{
     const r=Math.max(target.centre.r,c.centre.r)
     return r<=target.centre.r*8&&separation(target.centre,c.centre)<1.3*r
   })
-  const size=Math.floor(Math.min(174,w*.34,h*.49))
+  const size=Math.floor(Math.min(174,w*.34,h*.49,data.detail&&!state.focus?Math.max(w,h)*.234:Infinity))
   if(size<90)return
   const room=size-30
   const points=[]
@@ -43,7 +45,14 @@ export function epicycleWindow(data,state,w,h,project,hits){
   // Prefer a stable corner. Move only when a planet would be obscured.
   const x=w-size-9,y=h-size-9
   const corners=[[x,9],[9,9],[x,y],[9,y]]
-  const corner=corners.find(([a,b])=>!hits.some(p=>p.x+p.r+8>a&&p.x-p.r-8<a+size&&p.y+p.r+8>b&&p.y-p.r-8<b+size))
+  const corner=corners.find(([a,b])=>{
+    if(!state.focus&&!data.detail){
+      const dx=Math.max(0,Math.abs(a+size/2-w/2)-size/2)
+      const dy=Math.max(0,Math.abs(b+size/2-h/2)-size/2)
+      if(Math.hypot(dx,dy)<Math.min(w,h)*.43)return false
+    }
+    return !hits.some(p=>p.x+p.r+8>a&&p.x-p.r-8<a+size&&p.y+p.r+8>b&&p.y-p.r-8<b+size)
+  })
   if(!corner)return
   const [u,v]=corner,ox=u+size/2,oy=v+size-room/2
   const middle={x:(left+right)/2,y:(top+bottom)/2}
@@ -93,13 +102,17 @@ export function epicycleWindow(data,state,w,h,project,hits){
         ctx.lineWidth=1
         ctx.stroke()
       }
-      for(const c of group)line(c.points,c.color,1.6)
+      for(const c of group){
+        if(c.circle.guide)ctx.setLineDash([4,3])
+        line(c.points,c.color,c.circle.guide?1:1.6)
+        if(c.circle.guide)ctx.setLineDash([])
+      }
       for(const p of paths){
         line(p,'#d3dde8',1.3)
         if(target.circle.movingCentre)dot(p.at(-1),3.6,'#f8d499')
       }
       const radius=target.centre.r*factor
-      for(const c of group)dot(c.centre,Math.min(2.6,radius*.28),c.color)
+      for(const c of group)if(!c.circle.guide)dot(c.centre,Math.min(2.6,radius*.28),c.color)
       if(body)dot(body,Math.min(4.6,radius*.44),hue(body.color))
       ctx.restore()
     }

@@ -1,5 +1,6 @@
 import {AU,DEG,byId,north,positionAt,toJD,vector} from './space.js'
 import {eclipseSite} from './eclipse.js'
+import {flightProgramme,frameFlight} from './flights.js'
 
 const minute=60,hour=3600,day=86400
 // Half-width of the time window, optional second target and suggested speed.
@@ -25,6 +26,7 @@ const chart=(key,label,id,ids,note,extra={})=>({key,label,id,ids,note,...extra})
 const coord=(x,a,b)=>Math.abs(x).toFixed(2)+'°'+(x<0?b:a)
 export function programme(row){
   const [key,title,date,id,from,angle]=row
+  if(id==='journey')return flightProgramme(row)
   const time=toJD(Date.parse(date+'Z'))
   const parts=(span,speed,...views)=>({key,title,row,time,span,speed,views})
   if(id==='earth'){
@@ -34,14 +36,14 @@ export function programme(row){
       {key:'shadow',label:'Shadow on Earth',id,note:'The dark centre of the Moon’s shadow marks the path of totality.'},
       sight('ground','From Earth','earth','sun',1.28,location,{site,speed:10}),
       sight('moon','From the Moon','moon','earth',2.95,'From the Moon, the shadow moves across the sunlit side of Earth.'),
-      chart('alignment','Side view','earth',['earth','moon'],'Gold traces the Moon’s full shadow. Blue shows the limits of partial shade.',{eclipse:'moon'}))
+      ...shadowAngles('moon','earth'))
   }
   if(id==='moon'){
     return parts(3.5*hour,600,
       sight('earth','From Earth','earth','moon',.91,'Sunlight filtered through Earth’s atmosphere reaches the eclipsed Moon.'),
       chart('shadow','Moon’s path','moon',['moon'],'Gold outlines Earth’s full shadow. Blue marks the outer edge of partial shade.',{crossing:true}),
       sight('moon','From the Moon','moon','earth',3.4,'Earth hides the Sun. The red rim represents sunlight passing through our atmosphere.',{rim:true}),
-      chart('alignment','Side view','earth',['earth','moon'],'The Moon crosses Earth’s shadow. The Sun lies beyond the left edge.',{eclipse:'earth'}))
+      ...shadowAngles('earth','moon'))
   }
   if(key==='conjunction'){
     return parts(20*hour,3600,
@@ -75,6 +77,17 @@ export function programme(row){
   return parts(span,pace,target(id),...(sibling?[target(sibling)]:[]),path,probe)
 }
 
+function shadowAngles(source,receiver){
+  const bodies=['earth','moon','sun']
+  const name=receiver==='earth'?'Earth':'the Moon'
+  const shadow=source==='moon'?'The Moon’s shadow falls on Earth.':'The Moon passes through Earth’s shadow.'
+  return [
+    chart('behind','Behind '+name,receiver,bodies,shadow+' Gold outlines full shadow and blue outlines partial shade.',{eclipse:source,angleView:'behind'}),
+    chart('limb','Horizon',receiver,bodies,'Look past the night side of '+name+' towards the Sun.',{eclipse:source,angleView:'limb'}),
+    chart('alignment','Side view','earth',bodies,'Gold marks full shadow. Blue marks the outer edge of partial shade.',{eclipse:source})
+  ]
+}
+
 export function eventHash(p,v){
   return '#event/'+p.key+(v===p.views[0]?'':'/'+v.key)
 }
@@ -95,11 +108,35 @@ function orient(cam,back){
   cam.az=Math.atan2(back.y,back.x)
   cam.el=Math.asin(back.z)
 }
+// Compose the two perspective views by choosing rays in the camera frame.
+// The offset is a displacement of the orbit pivot. All three bodies and
+// both shadow cones remain at their simultaneous, physical positions.
+export function shadowCamera(cam){
+  const {w,h,focal,chart:v}=cam
+  const near=v.angleView==='limb',body=byId[v.id]
+  const tall=h>w
+  const sx=Math.min(.52,(tall?.24:.32)*w/focal)
+  const sy=Math.min(.44,(tall?.26:.15)*h/focal)
+  const latitude=Math.atan(sy)
+  const longitude=Math.atan(sx*Math.cos(latitude))
+  const axis=body.pos.clone().normalize().applyAxisAngle(north,-longitude)
+  const right=north.clone().cross(axis).normalize()
+  const back=axis.applyAxisAngle(right,-latitude)
+  const up=back.clone().cross(right)
+  orient(cam,back)
+  const depth=near?body.r*2.05:body.id==='moon'?155000:72000
+  const x=near?Math.min(tall?.19:.32,.37*w/focal):Math.min(.44,.256*w/focal)
+  const y=near?Math.min(tall?.32:.21,.37*h/focal):Math.min(.38,(tall?.21:.14)*h/focal)
+  v.origin.copy(right).multiplyScalar(-x*depth).addScaledVector(up,y*depth)
+  cam.dist=cam.goal=depth
+}
 export function frameChart(cam,p,v){
   const chart=cam.chart={...v,ids:new Set(v.ids),origin:vector()}
   const target=byId[v.id]
+  if(v.journey)return frameFlight(cam)
   let extent=v.extent
   if(v.eclipse){
+    if(v.angleView)return shadowCamera(cam)
     const axis=byId.earth.pos.clone().normalize()
     // The observer looks perpendicular to the Sun–Earth line. Keep
     // sunlight travelling to the right and the ecliptic pole above.

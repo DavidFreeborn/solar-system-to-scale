@@ -3,6 +3,7 @@ import {byId,frame,sun} from '../space.js'
 import {construction,hue,ringPoints,vec} from './cosmos-geometry.js'
 import {captions} from './cosmos-labels.js'
 import {epicycleWindow,solarWindow} from './cosmos-detail.js'
+import {cycleColour} from './epicycles.js'
 
 const aliases={'Mean Sun':'sun','Mean Moon':'moon'}
 const bodyId=body=>aliases[body.name]||(body.id||body.name||'').toLowerCase()
@@ -12,7 +13,7 @@ const zero=new T.Vector3()
 // Historical globes are symbols. Their positions always come directly from
 // the model. Constrain both projected radii of every close pair, including
 // Saturn's outer ring. Exact conjunctions share an anchor and keep two labels.
-export function symbolLayout(data,project,unit,w,h){
+export function symbolLayout(data,project,unit,w,h,state={}){
   const scale=unit*Math.min(1,Math.max(.62,Math.min(w,h)/460))
   const entries=(data.bodies||[]).map(b=>{
     const r=scale*(b.size||sizes[bodyId(b)]||7)
@@ -20,15 +21,24 @@ export function symbolLayout(data,project,unit,w,h){
     const outer=pixels*(bodyId(b)==='saturn'?2.42:1)
     return {b,x,y,depth,outer,r,limit:1}
   })
-  if(data.solarComparison){
+  if(state.epicycles!==false){
+    // Keep the terminal spoke clear of the symbolic globe. Below a few
+    // pixels the live index and the individual view resolve the detail.
+    for(const entry of entries){
+      const ring=data.rings?.findLast(c=>c.epicycle&&c.owner===entry.b.name&&!c.guide)
+      if(!ring||entry.depth<=0)continue
+      const p=project(ring.centre)
+      const d=Math.hypot(p.x-entry.x,p.y-entry.y)
+      const limit=Math.max(entry.b.name==='Saturn'?6:3.5,Math.min(.66*d,d-4))
+      entry.limit=Math.min(entry.limit,limit/entry.outer)
+    }
+  }
+  if(data.solarComparison&&state.orbits!==false){
     const star=entries.find(p=>p.b.name==='Sun')
     const m=project(data.solarComparison.marker.position)
     if(star&&m.depth>0){
       const d=Math.hypot(star.x-m.x,star.y-m.y)
-      // This is a mathematical marker, not a second globe. On compact
-      // displays keep the solar disc legible and draw the diamond at its
-      // projected location. The comparison window separates both points.
-      star.limit=Math.min(star.limit,Math.max(7,.49*d)/star.outer)
+      star.limit=Math.min(star.limit,.52*d/star.outer)
     }
   }
   for(let i=0;i<entries.length;i++){
@@ -37,7 +47,10 @@ export function symbolLayout(data,project,unit,w,h){
       const q=entries[j]
       if(p.depth<=0||q.depth<=0)continue
       const d=Math.hypot(q.x-p.x,q.y-p.y)
-      const limit=.84*d/(p.outer+q.outer)
+      // Allow for the Sun's halo, off-axis projection and a strip of
+      // background between adjacent symbols even on narrow screens.
+      const room=Math.max(.55*d,.84*d-4)
+      const limit=room/(p.outer+q.outer)
       p.limit=Math.min(p.limit,limit)
       q.limit=Math.min(q.limit,limit)
     }
@@ -51,7 +64,7 @@ export function viewpoint(camera,w,h,data,state){
   const {zoom=1,dx=0,dy=0,tilt=0,azimuth=0}=state
   const base=data.baseExtent||data.extent
   const span=Math.max(32,Math.min(w*.5-24,h*.5-18))*.99
-  const distance=base*4.8
+  const distance=(data.cameraExtent||base)*4.8
   const focal=distance*span*zoom/data.extent
   const sa=Math.sin(azimuth),ca=Math.cos(azimuth),st=Math.sin(tilt),ct=Math.cos(tilt)
   const back=new T.Vector3(-sa*st,-ca*st,ct)
@@ -59,7 +72,7 @@ export function viewpoint(camera,w,h,data,state){
   camera.up.set(sa*ct,ca*ct,st)
   camera.lookAt(back.clone().negate())
   camera.near=base*.001
-  camera.far=base*200
+  camera.far=distance*42
   camera.fov=Math.atan(.5*h/focal)*360/Math.PI
   camera.setViewOffset(w,h,-dx,-dy,w,h)
   camera.updateMatrixWorld()
@@ -143,7 +156,7 @@ export function createCosmos(container,overlay,redraw,host){
     root.position.copy(eye).negate()
     const bodies=data.bodies||[],joints=[],rings=[],hits=[]
     const star=bodies.find(b=>bodyId(b)==='sun'),earth=bodies.find(b=>bodyId(b)==='earth')
-    const radii=symbolLayout(data,project,unit,w,h)
+    const radii=symbolLayout(data,project,unit,w,h,state)
     const jd=2451545+(state.key==='kepler'?0:state.value||0)
     const observer=star&&radii.get(star)>0?eye.clone().sub(vec(star.position)).multiplyScalar(sun.r/radii.get(star)):zero
     background(observer,!data.noSky,{jd,camera,height:h,width:w,dpr,mode:'atlas',exposure:.76})
@@ -176,16 +189,18 @@ export function createCosmos(container,overlay,redraw,host){
       }
       artwork.begin(pixel)
       {
-        const cycles=new Map()
+        const cycles=new Map(),spokes=new Map()
         for(const ring of data.rings||[]){
           if(ring.epicycle?state.epicycles===false:state.orbits===false)continue
           const steps=ring.radius/pixel>500?640:ring.radius/pixel<25?72:256
           const points=ringPoints(ring,steps)
           let style=ring
-          if(ring.epicycle){
+          if(ring.guide){
+            style={...ring,color:'#b5d6f4',width:1.2,opacity:.8}
+          }else if(ring.epicycle){
             const k=cycles.get(ring.owner)||0
             cycles.set(ring.owner,k+1)
-            style={...ring,color:k%2?'#83e5da':'#ffce78',opacity:.96,width:1.8}
+            style={...ring,color:cycleColour(k),opacity:.96,width:ring===data.selectedCycle?2.8:1.6}
           }else if(state.key==='tycho'&&ring.owner==='Mars'){
             style={...ring,color:hue(ring.color),opacity:.96,width:2}
           }
@@ -197,7 +212,11 @@ export function createCosmos(container,overlay,redraw,host){
         }
         for(const path of data.paths||[]){
           if(path.epicycle?state.epicycles===false:state.orbits===false&&!path.fill)continue
-          artwork.path(path)
+          if(path.epicycle){
+            const k=spokes.get(path.owner)||0
+            spokes.set(path.owner,k+1)
+            artwork.path({...path,color:cycleColour(k),width:1.5})
+          }else artwork.path(path)
           if(path.name){
             const anchors=[.1,.36,.65,.88,.24,.5,.72,.01].map(t=>project(path.points[Math.round((path.points.length-1)*t)]))
             rings.push({...path,anchors})
@@ -239,8 +258,11 @@ export function createCosmos(container,overlay,redraw,host){
     // The labelled solar comparison takes the place of a tiny circle
     // enlargement in Nīlakaṇṭha's overview. Individual planetary views
     // still give priority to the selected planet's own construction.
-    const detail=epicycleWindow(data,state,w,h,project,hits)||
-      (state.key==='nilakantha'?solarWindow(data,state,w,h,project,hits):null)
+    const compare=state.key==='nilakantha'&&(!data.detail||data.detail==='Sun')
+    const detail=data.selectedCycle?null:(
+      (compare&&solarWindow(data,state,w,h,project,hits))||
+      epicycleWindow(data,state,w,h,project,hits)||
+      (state.key==='nilakantha'&&!compare?solarWindow(data,state,w,h,project,hits):null))
     if(detail)hits.detail=detail
     rings.sort((a,b)=>Number(!!b.solar)-Number(!!a.solar))
     captions(ctx,w,h,state,hits,joints,rings,detail)

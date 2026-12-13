@@ -15,12 +15,13 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
   const compact=w<570||h<350
   const blocked=bodies.map(surround)
   if(detail)blocked.push(detail.box)
+  if(state.cycle!=null||state.focus)blocked.push([0,h-54,111,h])
   for(const j of joints){
     if(!inside(j,w,h))continue
     if(j.meanSun){
       const sun=bodies.find(p=>p.name==='Sun')
       const gap=sun?Math.hypot(sun.x-j.x,sun.y-j.y):20
-      const r=Math.min(5,Math.max(3.3,gap*.36))
+      const r=Math.min(5,gap*.34)
       ctx.beginPath()
       ctx.moveTo(j.x,j.y-r)
       ctx.lineTo(j.x+r,j.y)
@@ -29,10 +30,10 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
       ctx.closePath()
       ctx.fillStyle='#040a13'
       ctx.fill()
-      ctx.lineWidth=3.2
+      ctx.lineWidth=Math.min(3.2,.25*gap)
       ctx.strokeStyle='#06111a'
       ctx.stroke()
-      ctx.lineWidth=1.65
+      ctx.lineWidth=Math.min(1.65,.22*gap)
       ctx.strokeStyle=j.color
       ctx.stroke()
       blocked.push(surround(j))
@@ -66,6 +67,7 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
     ctx.textBaseline='middle'
     ctx.textAlign='center'
     ctx.lineJoin='round'
+    const text=[]
     function place(item,minor=false){
       if(!item.name)return
       const title=item.caption||item.name
@@ -80,6 +82,15 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
         // In Brahe’s distance view on small screens the entire solar
         // circle can fall within the padded boxes of the inner planets.
         if(clear.length||!item.solar)choices=clear
+      }
+      function paint(x,y){
+        text.push(()=>{ctx.font=(minor?'400 ':'500 ')+size+'px system-ui,sans-serif'
+          ctx.strokeStyle='#04070def'
+          ctx.lineWidth=4
+          ctx.strokeText(title,x,y)
+          ctx.fillStyle=hue(item.color)
+          ctx.fillText(title,x,y)
+        })
       }
       for(const extra of gaps)for(const p of choices){
         if(!inside(p,w,h))continue
@@ -107,19 +118,37 @@ export function captions(ctx,w,h,state,bodies,joints,rings,detail){
               ctx.fill()
             }
           }
-          ctx.strokeStyle='#04070def'
-          ctx.lineWidth=4
-          ctx.strokeText(title,x,y)
-          ctx.fillStyle=color
-          ctx.fillText(title,x,y)
+          paint(x,y)
           return
         }
+      }
+      // In close conjunctions all eight radial choices can be occupied.
+      // Search the free margins for a separate name, never shift a planet.
+      if((minor&&!item.meanSun)||!inside(item,w,h))return
+      let best
+      for(const x of [a+2,w-a-2])for(let y=b+2;y<=h-b-2;y+=3){
+        const box=[x-a,y-b,x+a,y+b]
+        if(blocked.some(o=>intersects(o,box)))continue
+        const distance=Math.hypot(x-item.x,y-item.y)
+        if(!best||best.distance>distance)best={x,y,box,distance}
+      }
+      if(best){
+        item.label=best.box
+        blocked.push(best.box)
+        ctx.beginPath()
+        ctx.moveTo(item.x,item.y)
+        ctx.lineTo(best.x+Math.sign(item.x-best.x)*a,best.y)
+        ctx.lineWidth=1
+        ctx.strokeStyle=hue(item.color)+'ac'
+        ctx.stroke()
+        paint(best.x,best.y)
       }
     }
     for(const j of joints)if(j.crossing)place(j,true)
     for(const body of bodies)place(body)
     for(const joint of joints)if(!joint.crossing)place(joint,true)
     for(const ring of rings)place(ring,true)
+    for(const paint of text)paint()
   }
   detail?.draw(ctx)
   ctx.restore()

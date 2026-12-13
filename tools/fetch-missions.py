@@ -3,7 +3,7 @@
 Run with a dedicated output directory. Existing complete responses are reused.
 No network access is needed by the published visualiser or its normal build.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from bisect import bisect_left
 import json
 import math
@@ -56,6 +56,20 @@ EXTENDED = {
 }
 
 
+# Samples after injection. Launch vehicle ascent lies outside the
+# interplanetary ephemerides. Times in this table are TDB.
+DEPARTURES = {
+    'cassini':'1997-10-15 09:30', 'horizons':'2006-01-19 19:54',
+    'ulysses':'1990-10-06 23:00', 'voyager2':'1977-08-20 17:00',
+    'parker':'2018-08-12 08:18'
+}
+ASSISTS = {
+    'cassini':['1998-04-26','1999-06-24','1999-08-18','2000-12-30'],
+    'parker':['2018-10-03','2019-12-26','2020-07-11','2021-02-20',
+              '2021-10-16','2023-08-21','2024-11-06']
+}
+
+
 def requests():
     yield from BASE.items()
     for key, dates in CLOSE.items():
@@ -65,6 +79,12 @@ def requests():
             yield key + '_' + stamp, (BASE[key][0], d - delta, d + delta, '15m')
     for key, span in EXTENDED.items():
         yield key + '_end', (BASE[key][0], *span)
+    for key, start in DEPARTURES.items():
+        yield key + '_departure', (BASE[key][0], start, BASE[key][1], '2m')
+    for key, dates in ASSISTS.items():
+        for stamp in dates:
+            d = date.fromisoformat(stamp)
+            yield key + '_' + stamp, (BASE[key][0], d - timedelta(days=1), d + timedelta(days=2), '2m')
 
 
 def fetch(folder):
@@ -96,8 +116,8 @@ def check(folder):
         text = (folder / (name + '.txt')).read_text(encoding='utf8')
         rows = text.split('$$SOE')[1].split('$$EOE')[0].strip().splitlines()
         dt = int(step[:-1]) * {'m': 60, 'h': 3600, 'd': 86400}[step[-1]]
-        days = (date.fromisoformat(str(stop)) - date.fromisoformat(str(start))).days
-        if len(rows) != days * 86400 // dt + 1 or f'({target})' not in text:
+        duration = datetime.fromisoformat(str(stop)) - datetime.fromisoformat(str(start))
+        if len(rows) != duration.total_seconds() // dt + 1 or f'({target})' not in text:
             raise ValueError(f'Check target and coverage for {name}')
         for line in rows:
             values = line.split(',')

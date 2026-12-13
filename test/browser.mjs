@@ -217,13 +217,20 @@ try{
    await click('#observer [type=submit]')
    assert.equal((await ready('saturn')).observer,'earth')
    await click('#models');await p.waitForSelector('#hist[open]')
-   for(const name of ['eudoxus','antikythera','ptolemy','tycho','copernicus','kepler','ellipse']){
+   for(const name of ['eudoxus','antikythera','ptolemy','tycho','commentariolus','copernicus','kepler','ellipse']){
      const i=historicalModels.findIndex(m=>m.key===name)
      await click('#hist-list [data-index="'+i+'"]');await p.waitForTimeout(280);await shot(name)
    }
    await p.keyboard.press('Escape');await ready('saturn')
    for(const [key,title,date,id,from] of moments){
      await click('#events');await click('#'+key)
+     if(id==='journey'){
+       await p.waitForFunction(k=>solarReview.view().event===k&&solarReview.view().shot==='flight',key)
+       assert(await p.isVisible('#flightStats'))
+       assert(await p.isVisible('#flightStages'))
+       await shot('event-'+key)
+       continue
+     }
      const s=await ready(id)
      if(from)assert.equal(s.observer,from)
      if(id==='halley-orbit')assert(!s.natural)

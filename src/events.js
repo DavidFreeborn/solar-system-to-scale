@@ -1,3 +1,4 @@
+import {flightRows} from './flights.js'
 // Times are starting viewpoints in UTC, including approaches before closest passage.
 export const events=[
   ['Eclipses',[
@@ -16,6 +17,7 @@ export const events=[
     ['mercury19','Mercury near the centre of the Sun','2019-11-11T15:20','sun','earth',.72,600],
     ['conjunction','Jupiter and Saturn draw close','2020-12-21T18:20','jupiter','earth',.31,3600]
   ]],
+  ['Space missions',flightRows],
   ['Spacecraft encounters',[
     ['pioneer','Pioneer 10 approaches Jupiter','1973-12-03T22:30','jupiter','pioneer10',45,600],
     ['saturn79','Pioneer 11 at Saturn','1979-09-01T14:00','saturn','pioneer11',85,60],

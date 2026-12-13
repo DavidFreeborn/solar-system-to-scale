@@ -79,6 +79,15 @@ function libration(base,v,d,r){
   return {pivot,end:offset(pivot,r,v+PI-2*d)}
 }
 
+// Draw the enclosing circle as well as the two equal rotating arms.
+// Relative to the direction of the diameter, the arms are mirror images.
+// Their transverse components cancel, so the endpoint stays on the diameter.
+function rollingPair(g,base,pivot,end,title='Rolling guide'){
+  g.guide(base,2*dist(base,pivot),title)
+  g.arm(base,pivot,'First rolling circle')
+  g.arm(pivot,end,'Second rolling circle')
+}
+
 export function lunar(key,t){
   if(key==='ibn'){
     const {carrier,second,moon}=ibn(t)
@@ -92,10 +101,13 @@ export function lunar(key,t){
     const moon=offset(carrier,5.25,direction(carrier,pole)-a)
     return {centre,pole,carrier,moon}
   }
-  const m=advance(t,27.32166,219),d=m-(341+t*annualRate/365)*deg,a=advance(t,27.55455,90)
+  const early=key==='commentariolus'
+  const m=advance(t,27.32166,219),d=m-(early?advance(t,earlyYear,341):(341+t*annualRate/365)*deg),a=advance(t,27.55455,90)
   const carrier=offset(O,60,m)
-  const second=offset(carrier,sex(6,34,55,12),m-a)
-  return {centre:O,carrier,second,moon:offset(second,sex(1,25,19,12),m-a+PI+2*d)}
+  const firstRadius=early?60*19/180:sex(6,34,55,12)
+  const secondRadius=early?firstRadius/4.75:sex(1,25,19,12)
+  const second=offset(carrier,firstRadius,m-a)
+  return {centre:O,carrier,second,moon:offset(second,secondRadius,m-a+PI+2*d)}
 }
 
 function moonSystem(s,key,t,earth,R){
@@ -187,10 +199,7 @@ function classical(s,key,t){
       g.arm(f(second),f(carrier),'Second epicycle')
     }
     g.arm(f(carrier),f(base),equant?'Epicycle':'Planetary epicycle')
-    if(pair){
-      g.arm(f(base),f(pair.pivot),'First rolling circle')
-      g.arm(f(pair.pivot),f(body),'Second rolling circle')
-    }
+    if(pair)rollingPair(g,f(base),f(pair.pivot),f(body))
     if(g.selected){
       g.line([O,f(body)],true,sky)
       const span=i<2?[116,584][i]:[0,0,560,430,405][i]
@@ -291,16 +300,74 @@ function corrections(s,t){
   }
 }
 
+// Commentariolus, Rosen translation, pp. 2–7. Earth’s orbital radius
+// is 25. The text quotes approximate periods in years and months, with
+// 88 days explicitly for Mercury. The orientations illustrate the fixed
+// apsidal lines. Venus and the displaced Sun share one direction.
+const earlyYear=365+6/24+10/1440
+const earlyRadii=[
+  [9.4,sex(1,41),sex(0,34)],
+  [18,.75,.25],
+  [38,sex(5,34),sex(1,51)],
+  [130+5/12,sex(10,6),sex(3,22)],
+  [230+5/6,sex(19,41),sex(6,34)]
+]
+// Resolve the star references on a common longitude scale with the
+// Almagest catalogue in Rosen's notes 13, 54–56 and 87. The brighter
+// star in the head of Gemini is tentatively identified as Pollux.
+const earlyApsis=[sex(176,40)+14.5,sex(86,40)-10,122.5-6.5,144.5+8,sex(264,50)]
+const earlyPeriods=[88,earlyYear*9/12,earlyYear*29/12,12*earlyYear,30*earlyYear]
+function earlyCopernicus(s,t,exact){
+  const R=exact?1:1.28
+  const L=advance(t,earlyYear,341)
+  const centre=offset(O,-R/25,earlyApsis[1]*deg)
+  const earth=offset(centre,R,L+PI)
+  const annual=s.group('Earth')
+  s.group('Sun').body(O)
+  annual.ring(centre,R,'Annual circle')
+  annual.joint(centre,'Annual centre')
+  annual.line([O,centre],true,sky)
+  annual.arm(centre,earth)
+  annual.body(earth)
+  annual.frame(centre,R*1.33)
+  moonSystem(s,'commentariolus',t,earth,exact?.18:.22)
+  planets.forEach((name,i)=>{
+    const g=s.group(name)
+    const [main,first,second]=earlyRadii[i]
+    const unit=exact?1/25:display[i]/main
+    const radius=unit*main
+    const a=earlyApsis[i]*deg,l=advance(t,earlyPeriods[i],start[i])
+    const point=offset(centre,radius,l)
+    g.ring(centre,radius,'Deferent')
+    g.arm(centre,point)
+    let carrier=point
+    // In the early model Mercury's radial oscillation precedes the
+    // nested epicycles. In the later work it is at the end of the chain.
+    if(i===0){
+      const pair=libration(point,l,L-a,unit*14.5/60)
+      rollingPair(g,point,pair.pivot,pair.end)
+      carrier=pair.end
+    }
+    const pivot=offset(carrier,first*unit,a)
+    const position=offset(pivot,second*unit,2*(i<2?L:l)-a+(i===0?0:PI))
+    g.arm(carrier,pivot,'First epicycle')
+    g.arm(pivot,position,'Second epicycle')
+    g.body(position)
+    if(g.selected)g.line([earth,position],true,sky)
+    g.frame(centre,radius*1.43)
+  })
+}
+
 // De revolutionibus III.20–22. Two eccentric vectors may equivalently
 // be added at the edge of the annual circle as epicycles. Copernicus's
 // figures for the simple anomaly and mean apogee refer to his own time.
 // Rates in degrees per Egyptian year, Aarhus tables 5.13–19. The
 // relative angular rate is added for Venus and subtracted for the outer
-// planets. Mercury uses Copernicus's rounded 88-day sidereal period.
+// planets. Mercury's rate, apogee and apsidal drift are from V.1, V.30.
 const annualRate=sex(359,44,49,7,4)
-const parallax=[0,sex(225,1,45,3,40),-sex(168,28,30,36,4),-sex(329,25,8,15,6),-sex(347,32,3,9,40)]
-const copApsis=[190,sex(48,20),sex(119,40),159,sex(240,21)]
-const copDrift=[0,0,0,sex(0,0,12),sex(0,0,36)]
+const parallax=[3*360+sex(53,56,46,54,40),sex(225,1,45,3,40),-sex(168,28,30,36,4),-sex(329,25,8,15,6),-sex(347,32,3,9,40)]
+const copApsis=[211.5,sex(48,20),sex(119,40),159,sex(240,21)]
+const copDrift=[1/63,0,0,sex(0,0,12),sex(0,0,36)]
 export function annual(t,R=1){
   const L=(341+t*annualRate/365)*deg
   const a=PI+(sex(71,32)+t*sex(0,0,24,20,14)/365)*deg
@@ -330,22 +397,23 @@ function relative(s,key,t,exact){
   const earthGroup=s.group('Earth'),sol=s.group('Sun')
   earthGroup.body(earth)
   const central=cop?earthGroup:sol
-  if(cop&&earthGroup.selected){
+  if(cop){
     central.ring(O,R,'Annual circle')
     central.arm(O,orbit.point)
     central.arm(orbit.point,orbit.pivot,'First epicycle')
     central.arm(orbit.pivot,earth,'Second epicycle')
     central.joint(meanSun,'Annual centre',gold)
-    central.line([O,meanSun,earth],true,sky)
-  }else if(!nila)central.ring(cop?meanSun:O,R,cop?'Earth’s orbit':'Sun’s orbit')
+    if(central.selected)central.line([O,meanSun,earth],true,sky)
+  }else if(!nila)central.ring(O,R,'Sun’s orbit')
   if(nila){
-    // The short displacement is always parallel to the apsidal line.
-    // A circle here would suggest the true Sun revolved about the mean.
-    s.paths.push({owner:'Sun',points:[meanSun,correctedSun.sun],color:'#effcff',width:1.4})
+    // The radius of this correction circle changes with solar distance.
+    // The direction of the short arm stays parallel to the line of apsides.
+    if(!s.detail||sol.selected)sol.arm(meanSun,correctedSun.sun,'Solar correction')
+    else s.paths.push({owner:'Sun',points:[meanSun,correctedSun.sun],color:'#effcff',width:1.4})
     sol.body(correctedSun.sun)
   }else sol.body(cop?O:meanSun)
   central.frame(O,1.33*R)
-  if(cop)moonSystem(s,key,t,earth,.18)
+  if(cop)moonSystem(s,key,t,earth,exact?.18:.22)
   else{
     const m=s.group('Moon')
     const lunar=advance(t,nila?year*4320000/57753320:27.32,55)
@@ -365,8 +433,8 @@ function relative(s,key,t,exact){
     const g=s.group(name)
     let centre=cap&&i>=2?O:meanSun
     const a=(cop?copApsis[i]+t*copDrift[i]/365:apogee[i])*deg
-    const l=cop&&i>0?(start[i]+t*(annualRate+parallax[i])/365)*deg:advance(t,cop?88:period[i],start[i])
-    const actual=cop?[(22+35/60)/60,.7193,10000/6580,10000/1916,10000/1090][i]:nila?scales[i]:[.3871,.7233,1.5237,5.2029,9.5367][i]
+    const l=cop?(start[i]+t*(annualRate+parallax[i])/365)*deg:advance(t,period[i],start[i])
+    const actual=cop?[.3763,.7193,10000/6580,10000/1916,10000/1090][i]:nila?scales[i]:[.3871,.7233,1.5237,5.2029,9.5367][i]
     const radius=exact?actual:(cap?[.46,.91,2.67,3.45,4.20]:display)[i]
     let position
     if(nila){
@@ -381,16 +449,19 @@ function relative(s,key,t,exact){
         g.joint(point,'Mean position')
       }
     }else if(cop&&i===0){
-      const ratio=radius/(22+35/60)
-      const fixed=offset(meanSun,(4+25/60)*ratio,a)
-      centre=offset(fixed,(1+16/60)*ratio,2*L-a)
+      // V.25–27. On the scale where Earth’s radius is 10,000,
+      // Mercury’s radius oscillates from 3,573 to 3,953.
+      const unit=radius/3763
+      const fixed=offset(meanSun,736*unit,a)
+      centre=offset(fixed,212*unit,2*L-a)
+      g.joint(fixed,'Offset centre')
+      if(g.selected)g.line([meanSun,fixed],true,sky)
       g.arm(fixed,centre,'Moving centre')
       const base=offset(centre,radius,l)
-      const pair=libration(base,l,L-a,.57*ratio)
+      const pair=libration(base,l,L-a,95*unit)
       g.ring(centre,radius,'Mercury’s circle')
       g.arm(centre,base)
-      g.arm(base,pair.pivot,'First rolling circle')
-      g.arm(pair.pivot,pair.end,'Second rolling circle')
+      rollingPair(g,base,pair.pivot,pair.end,'Mercury’s epicyclet')
       position=pair.end
     }else if(cop&&i===1){
       // V.22. Venus uses an eccentric with a centre turning twice a
@@ -509,7 +580,7 @@ export function sceneFor(state,model){
   const choice=model.options[mode]
   const detail=key!=='kepler'&&palette[choice]?choice:''
   const actual=choice==='Orbit ratios'
-  const extent=key==='kepler'?1.07:actual?11.1:({eudoxus:mode===1?6.6:5.88,ptolemy:8.65,ibn:8.65,capella:4.55,copernicus:4.84,ellipse:4.12})[key]||5.88
+  const extent=key==='kepler'?1.07:actual?11.1:({eudoxus:mode===1?6.6:5.88,ptolemy:8.65,ibn:8.65,capella:4.55,commentariolus:4.84,copernicus:4.84,ellipse:4.12})[key]||5.88
   const s={bodies:[],rings:[],joints:[],paths:[],centre:O,extent,baseExtent:extent,detail,actual,areas:!!state.areas}
   s.group=name=>{
     const color=palette[name],selected=name===detail,show=!detail||selected
@@ -531,12 +602,16 @@ export function sceneFor(state,model){
       joint(position,title,c=color){
         if(selected)s.joints.push({owner:name,position,color:c,name:title})
       },
+      guide(centre,radius,title){
+        if(show)s.rings.push({owner:name,epicycle:true,guide:true,title,centre,radius,color,name:'',dashed:true})
+      },
       arm(from,to,title){
         if(!show)return
         const epicycle=!!title&&title!=='Moving centre'
-        if(title)s.rings.push({owner:name,epicycle,movingCentre:title==='Moving centre',centre:from,radius:dist(from,to),color:selected?gold:color,name:selected?title:'',dashed:false})
+        const attributes={owner:name,epicycle,title,movingCentre:title==='Moving centre',rolling:/rolling/.test(title),correction:/correction/.test(title)}
+        if(title)s.rings.push({...attributes,centre:from,radius:dist(from,to),color:selected?gold:color,name:selected?title:'',dashed:false})
         if(title||selected){
-          s.paths.push({owner:name,epicycle,movingCentre:title==='Moving centre',points:[from,to],color:title?gold:color+'a0',dashed:!title})
+          s.paths.push({...attributes,points:[from,to],color:title?gold:color+'a0',dashed:!title})
           if(title&&from!==s.solarComparison?.marker.position)s.joints.push({owner:name,epicycle,position:from,color,name:''})
         }
       }
@@ -546,6 +621,7 @@ export function sceneFor(state,model){
   else if(key==='ptolemy'&&mode>=8)nested(s,t,mode===9)
   else if(key==='ptolemy'||key==='ibn')classical(s,key,t)
   else if(key==='nilakantha'&&choice==='Mars in four steps')corrections(s,t)
+  else if(key==='commentariolus')earlyCopernicus(s,t,actual)
   else if(key==='kepler')solids(s)
   else if(key==='ellipse')ellipses(s,t)
   else relative(s,key,t,actual)

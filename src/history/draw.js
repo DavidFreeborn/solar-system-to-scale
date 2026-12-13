@@ -3,13 +3,14 @@ import { mercuryPhase } from './systems.js'
 import { drawAntikythera } from './antikythera.js'
 import { models } from './models.js'
 import { sceneFor } from './systems.js'
+import { cycleColour } from './epicycles.js'
 
 const gold='#f2cd8a',blue='#93ccfb',silver='#dbe6f6',red='#ff9577',mint='#7bd9c9'
 const colours={Sun:'#ffcd71','Mean Sun':gold,Earth:blue,Moon:silver,Mars:red,
   Mercury:'#d0bfac',Venus:'#f3d8ad',Jupiter:'#e7b289',Saturn:'#dbccab'}
 const sample=(n,fn)=>Array.from({length:n+1},(_,i)=>fn(i/n))
 
-export function draw(ctx,width,height,state) {
+export function draw(ctx,width,height,state,data) {
   const {key,mode,value:t,zoom,dx,dy,tilt,labels}=state
   if(key==='antikythera')return drawAntikythera(ctx,width,height,state)
   const radius=Math.max(18,Math.min(width-60,height-32)/2)*zoom
@@ -73,13 +74,17 @@ export function draw(ctx,width,height,state) {
     bead(point,'Mercury',mint,6)
   }else{
     const model=models.find(m=>m.key===key)
-    const scene=sceneFor(state,model)
+    const scene=data||sceneFor(state,model)
     frame(scene.extent,scene.centre)
-    if(state.orbits!==false){
-      for(const circle of scene.rings)ring(circle.centre,circle.radius,circle.color,circle.solar?1.7:1,'',circle.dashed?[3,3]:[])
-      for(const p of scene.paths)line(p.points,p.color,p.solar?1.7:1,p.dashed?[4,4]:[],p.fill)
-      for(const p of scene.joints)if(!p.meanSun)joint(p.position,p.name,p.color)
+    const show=p=>p.epicycle?state.epicycles!==false:state.orbits!==false
+    const cycles=new Map()
+    for(const c of scene.rings.filter(show)){
+      const order=cycles.get(c.owner)||0,cycle=c.epicycle&&!c.guide
+      if(cycle)cycles.set(c.owner,order+1)
+      ring(c.centre,c.radius,cycle?cycleColour(order):c.color,c.solar||cycle?1.7:1,'',c.dashed?[3,3]:[])
     }
+    for(const p of scene.paths.filter(show))line(p.points,p.color,p.solar?1.7:1,p.dashed?[4,4]:[],p.fill)
+    for(const p of scene.joints.filter(show))if(!p.meanSun)joint(p.position,p.name,p.color)
     for(const s of scene.shells||[])ring(O,s.radius,s.color+'80')
     for(const {vertices,faces,color} of scene.solids||[]){
       const a=t*deg,b=tilt
@@ -88,6 +93,10 @@ export function draw(ctx,width,height,state) {
     }
     for(const b of scene.bodies){
       let size=b.size||5
+      for(const other of scene.bodies)if(other!==b){
+        const [x,y]=screen(b.position),[u,v]=screen(other.position)
+        size=Math.min(size,Math.hypot(x-u,y-v)*.34)
+      }
       if(b.name==='Sun'&&state.orbits!==false&&scene.solarComparison){
         const [x,y]=screen(b.position),[u,v]=screen(scene.solarComparison.marker.position)
         size=Math.min(size,Math.max(1.5,Math.hypot(x-u,y-v)*.38))

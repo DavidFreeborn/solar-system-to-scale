@@ -48,7 +48,7 @@ try{
    assert(!layout.overflow&&layout.stage>=100,JSON.stringify([s.event,s.shot,layout]))
    return s
  }
- const select=v=>click('[data-view="'+v.key+'"]')
+ const select=async v=>await p.locator('[data-view="'+v.key+'"]').count()?click('[data-view="'+v.key+'"]'):p.selectOption('#flightStages',v.key)
  await p.goto(url+'?review')
  await p.waitForFunction(()=>window.solarReview)
  const subset=process.argv.slice(2)
@@ -59,7 +59,7 @@ try{
    for(const [i,v] of e.views.entries()){
      if(i)await select(v)
      const s=await wait(v)
-     assert.equal(s.jd,e.time)
+     assert.equal(s.jd,v.range?.[0]??e.time)
      assert.equal(s.speed,v.speed||e.speed)
      assert.equal(new URL(p.url()).hash,eventHash(e,v))
      await shot(e.key+'-'+v.key)

@@ -26,7 +26,7 @@ test('New Horizons sees Pluto near longitude 180° and Charon near 0°',()=>{
   }
 })
 test('Historic transits, conjunction and eclipses fit the selected lines of sight',()=>{
-  assert.equal(moments.length,29)
+  assert.equal(moments.length,35)
   for(const [key,,date,id,from,angle] of moments){
     const t=at(date)
     locate(t)

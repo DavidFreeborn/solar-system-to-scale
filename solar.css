@@ -440,6 +440,8 @@ dt,#note{color:var(--soft)}
 }
 
 /* Each event shares a single clock across the viewpoints. */
+.eclipse-name{position:absolute;top:0;left:0;white-space:nowrap;color:#e6f0ff;font-size:clamp(13px,1.1vw,17px);text-shadow:0 1px 3px black,0 0 4px black}
+.eclipse-name[data-eclipse=sun]{color:#ffdc9f}
 #eventBar{
   display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;
   gap:20px;padding:12px var(--pad);background:#0b111b;border-bottom:1px solid #263244
@@ -465,12 +467,30 @@ dt,#note{color:var(--soft)}
 .event #tools :is(#natural,#restore){display:none}
 @media(max-width:365px){.event #stage #tools #options{min-width:26px;font-size:0!important}.event #stage #tools #options svg{display:block;width:17px}}
 .event #tools #options{margin:0}
+.mission #eventTime>div:after{display:none}
+#flightStats{position:absolute;top:18px;left:var(--pad);color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;pointer-events:none;text-shadow:0 1px 4px #000}
+#flightStages{min-width:0;max-width:160px;color:#d6e2f4;field-sizing:content;border-bottom:2px solid transparent}
+#flightStages.current{color:var(--accent);border-color:currentColor}
+#flightStages option{background:var(--panel)}
+@media(max-width:740px){
+  #flightStats{top:47px;left:12px;font-size:12px}
+  #flightStages{font-size:13px;max-width:106px}
+}
+@media(max-width:480px){
+  #eventSections{flex-wrap:wrap;gap:0 4px}
+  #eventSections button{min-height:32px}
+  .mission #eventViews{gap:5px}
+  .mission #eventViews button,#flightStages{font-size:12px}
+}
+@media(max-height:540px){
+  #flightStats{top:10px;font-size:12px}
+}
 #moments{padding-top:0}
 #moments .heading{padding-top:14px;margin-bottom:5px}
 #eventSections{background:var(--panel);position:sticky;top:0;gap:4px;justify-content:space-between;border-bottom:1px solid var(--edge)}
 #eventSections button{font-size:14px;color:var(--accent)}
 #momentsList h3{margin-top:16px}
-@media(max-width:1050px){
+@media(max-width:1180px){
   #eventBar{grid-template-columns:1fr auto;gap:2px 12px;padding-block:9px 0}
   #eventViews{grid-column:1/-1;gap:24px}
   #endEvent{grid-row:1;grid-column:2;align-self:start}
@@ -519,4 +539,15 @@ dt,#note{color:var(--soft)}
   #eventText{display:none}
   #eventViews{gap:6px}
 }
+@media(max-width:560px) and (min-height:541px){
+  #eventViews:has(> :nth-child(6)){display:grid;grid-template-columns:repeat(3,1fr);gap:0 6px}
+  #eventViews:has(> :nth-child(6)) button{min-height:35px}
+}
+@media(max-height:540px) and (max-width:800px){
+  #eventBar:has(#eventViews > :nth-child(6)){grid-template-columns:minmax(0,1fr) auto}
+  #eventBar:has(#eventViews > :nth-child(6)) #eventText{display:none}
+  #eventViews:has(> :nth-child(6)){gap:6px;justify-content:space-around}
+}
+#flightStages{width:auto;flex:none;max-width:145px}
+@media(max-width:480px){.mission #eventViews button{font-size:12px}#flightStages{max-width:105px}}
 

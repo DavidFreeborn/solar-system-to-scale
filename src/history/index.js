@@ -3,6 +3,7 @@ import { draw } from './draw.js'
 import { sceneFor } from './systems.js'
 import { createCosmos } from './cosmos.js'
 import { antikytheraDrag } from './antikythera.js'
+import { cycleKey,frameCycle } from './epicycles.js'
 import { rates } from '../rates.js'
 
 const icon = d=>'<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+d+'"/></svg>'
@@ -34,7 +35,7 @@ const markup=`
   </div>
   <div class="hist-body">
     <nav id="hist-list" aria-label="Historical models">
-      ${models.map((m,i)=>`<button data-index="${i}"><span>${m.name}</span><small>${[m.date,m.centre&&m.centre+' at centre'].filter(Boolean).join(' · ')}</small></button>`).join('')}
+      ${models.map((m,i)=>`<button data-index="${i}"><span>${m.name}</span><small>${[m.date,m.classification].filter(Boolean).join(' · ')}</small></button>`).join('')}
     </nav>
     <div class="hist-content">
       <div id="hist-picker">
@@ -44,9 +45,15 @@ const markup=`
       </div>
       <div id="hist-intro" aria-live="polite"><h2 id="hist-title"></h2><p id="hist-caption"></p><p id="hist-spacing"></p></div>
       <div class="hist-stage">
-        <div id="hist-cosmos"></div>
-        <canvas id="hist-canvas" role="img" aria-labelledby="hist-title" aria-describedby="hist-caption hist-spacing"></canvas>
-        <button id="hist-pullback" hidden>Whole view</button>
+        <div class="hist-field">
+          <div id="hist-cosmos"></div>
+          <canvas id="hist-canvas" role="img" aria-labelledby="hist-title" aria-describedby="hist-caption hist-spacing"></canvas>
+          <button id="hist-pullback" hidden>Whole view</button>
+        </div>
+        <aside id="hist-cycles" hidden aria-label="Epicycles">
+          <p><span>Epicycles</span> <small>Equal sizes, seen from above</small></p>
+          <div></div>
+        </aside>
       </div>
       <div class="hist-tools">
         <div id="hist-tabs" role="group" aria-label="Diagram view"></div>
@@ -102,7 +109,7 @@ export function openHistory(key='',host){
   const resetView=()=>{
     transition=null
     const tilt=['kepler','eudoxus'].includes(model.key) ? .38 : .27
-    Object.assign(state,{zoom:1,dx:0,dy:0,tilt,azimuth:0,focus:''})
+    Object.assign(state,{zoom:1,dx:0,dy:0,tilt,azimuth:0,focus:'',cycle:null})
     $('pullback').hidden=true
     changed=true
   }
@@ -118,12 +125,6 @@ export function openHistory(key='',host){
       }else if(state.mode!==1)line='The Sun lies at one focus of each ellipse. Planets move fastest when closest to the Sun.'
     }
     if(!state.orbits){
-      if(model.key==='nilakantha'&&/dashed|gold/i.test(line)){
-        line=choice==='Moon'?'The Moon travels around Earth about thirteen times in a year.':
-          choice==='Sun'?'The true Sun sometimes leads and sometimes trails a point that circles Earth at a steady rate.':
-          'The mean Sun is an imaginary point circling Earth once a year. All five planetary circles share this moving centre.'
-      }
-      if(model.key==='ibn'&&choice==='Sun')line='Two epicycles change the Sun’s direction and distance from Earth.'
       if(model.key==='capella'&&choice==='Venus')line='Venus circles the Sun while the Sun travels around Earth.'
       if(model.key==='tycho'&&/diamonds/.test(line))line='Mars circles the Sun while the Sun travels around Earth.'
     }
@@ -145,11 +146,25 @@ export function openHistory(key='',host){
     $('spacing').textContent=scale
     $('spacing').hidden=!scale
   }
+  const cycles=cycleKey($('cycles'),(owner,order)=>{
+    if(order===null){
+      const mode=model.options.indexOf(owner)
+      if(mode<0)return
+      $('view').value=mode
+      $('view').dispatchEvent(new Event('change'))
+      $('view').focus({preventScroll:true})
+    }else{
+      const selected=state.cycle===order
+      resetView()
+      state.cycle=selected?null:order
+      $('pullback').hidden=selected
+    }
+  })
   function setMode(){
     spatial=!!cosmos&&!['tusi','antikythera'].includes(model.key)&&!model.flatModes?.includes(state.mode)
     $('cosmos').hidden=!spatial
-    $('orbits').hidden=!spatial&&!model.flatModes?.includes(state.mode)
-    $('epicycles').hidden=!spatial
+    $('orbits').hidden=model.key==='antikythera'
+    $('epicycles').hidden=true
     $('showareas').hidden=model.key!=='ellipse'||model.options[state.mode]==='Moon'
     $('view').hidden=model.options.length===1
     $('tabs').hidden=model.options.length===1
@@ -173,12 +188,14 @@ export function openHistory(key='',host){
     const couple=key==='tusi'&&!models.some(m=>m.key==='tusi')
     index=Math.max(0,models.findIndex(m=>m.key===(couple?'ibn':key)))
     model=models[index]
-    Object.assign(state,{key:model.key,value:model.start,mode:couple?model.flatModes?.[0]||0:0})
+    Object.assign(state,{key:model.key,value:model.start,mode:couple?model.flatModes?.[0]||0:0,epicycles:true})
+    $('epicycles').setAttribute('aria-pressed','true')
     setMode()
     buttons.forEach((b,i)=>b.setAttribute('aria-current',String(i===index)))
     if(dialog.open)buttons[index].scrollIntoView({block:'nearest'})
     $('model').value=index
-    $('date').textContent=model.date
+    $('date').replaceChildren(document.createTextNode(model.date),document.createElement('span'))
+    $('date').lastElementChild.textContent=model.classification
     $('title').textContent=model.title
     $('view').innerHTML=model.options.map((s,i)=>`<option value="${i}">${s}</option>`).join('')
     $('view').value=state.mode
@@ -187,8 +204,9 @@ export function openHistory(key='',host){
     speeds()
     start=0
     $('info-title').textContent=model.name
-    $('copy').innerHTML=`<p class="hist-date">${model.date}</p>
+    $('copy').innerHTML=`<p class="hist-date">${model.date} · ${model.classification}</p>
       ${model.text.map(s=>'<p>'+s+'</p>').join('')}
+      ${model.cycles?'<p>The small diagrams show each arm turning as seen from above. They share one display size. Where several arms carry a body, the end of one carries the centre of the next circle. Select a body to see their relative sizes, then select a circle to follow it.</p>':''}
       <p class="hist-caveat">${model.key!=='antikythera'?'The globe sizes adapt to the available space. They use modern imagery and a modern star catalogue. Starting angles are illustrative.':'The starting positions are illustrative.'}</p>
       ${model.wiki?`<a href="${model.wiki}" target="_blank" rel="noopener noreferrer">${model.name} on Wikipedia ↗</a>`:''}
       <h3>Sources</h3>${model.refs.map(([title,url])=>`<a href="${url}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`).join('')}`
@@ -222,10 +240,13 @@ export function openHistory(key='',host){
       field.setAttribute('aria-valuetext',label+' '+clock)
       $('days').textContent=label
       $('clock').textContent=clock
+      const data=model.key==='antikythera'||model.flatModes?.includes(state.mode)?null:sceneFor(state,model)
+      $('epicycles').hidden=!data?.rings.some(r=>r.epicycle)
+      cycles(data,state)
+      if(data&&state.epicycles)frameCycle(data,state.cycle)
       if(spatial){
         const pose={...state}
         if(model.key==='kepler')pose.azimuth+=state.value*Math.PI/180
-        const data=sceneFor(state,model)
         if(transition){
           const progress=Math.min(1,Math.max(0,(now-transition.start)/340))
           const t=progress*progress*(3-2*progress)
@@ -237,9 +258,8 @@ export function openHistory(key='',host){
           for(const key of ['dx','dy','zoom'])pose[key]=mix(transition[key],state[key])
           if(progress>=1)transition=null
         }
-        $('epicycles').hidden=!data.rings.some(r=>r.epicycle)
         hits=cosmos.render(data,pose)
-      }else draw(ctx,width,height,state)
+      }else draw(ctx,width,height,state,data)
     }
     frame=requestAnimationFrame(render)
   }
@@ -272,7 +292,7 @@ export function openHistory(key='',host){
   }
   $('exit').onclick=close
   dialog.onclose=finish
-  dialog.oncancel=e=>{e.preventDefault();if(state.focus)resetView();else close()}
+  dialog.oncancel=e=>{e.preventDefault();if(state.focus||state.cycle!=null)resetView();else close()}
   $('notes').onclick=()=>{info.showModal();info.scrollTop=0}
   $('dismiss').onclick=()=>info.close()
   info.onclick=e=>{
@@ -307,6 +327,7 @@ export function openHistory(key='',host){
   }
   $('epicycles').onclick=()=>{
     state.epicycles=!state.epicycles
+    if(state.cycle!=null)resetView()
     $('epicycles').setAttribute('aria-pressed',String(state.epicycles))
     changed=true
   }
@@ -416,8 +437,8 @@ export function openHistory(key='',host){
       }
     }
     if(!hit||hit.name===state.focus)return
-    if(!reduceMotion.matches)transition={...state,start:performance.now(),data:sceneFor(state,model)}
-    Object.assign(state,{focus:hit.name,zoom:1,dx:0,dy:0})
+    if(!reduceMotion.matches&&state.cycle==null)transition={...state,start:performance.now(),data:sceneFor(state,model)}
+    Object.assign(state,{focus:hit.name,zoom:1,dx:0,dy:0,cycle:null})
     $('pullback').hidden=false
     changed=true
   }

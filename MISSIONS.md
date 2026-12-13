@@ -12,25 +12,40 @@ These are the inclusive endpoints of the stored samples. The number after each m
 | --- | --- | --- | --- |
 | Pioneer 10 (−23) | 1972-03-05 | 2049-12-30 | 2 days |
 | Pioneer 11 (−24) | 1973-04-08 | 2049-12-29 | 2 days |
-| Voyager 2 (−32) | 1977-08-22 | 2099-12-30 | 2 days |
+| Voyager 2 (−32) | 1977-08-20 | 2099-12-30 | 2 days |
 | Voyager 1 (−31) | 1977-09-07 | 2099-12-30 | 2 days |
 | Galileo (−77) | 1989-10-20 | 1995-12-11 | 1 day |
-| Ulysses (−55) | 1990-10-08 | 2009-06-30 | 1 day |
-| Cassini (−82) | 1997-10-17 | 2004-07-08 | 1 day |
+| Ulysses (−55) | 1990-10-06 | 2009-06-30 | 1 day |
+| Cassini (−82) | 1997-10-15 | 2004-07-08 | 1 day |
 | Rosetta (−226) | 2004-03-04 | 2014-08-22 | 1 day |
 | Deep Impact flyby spacecraft (−140) | 2005-01-14 | 2010-11-10 | 1 day |
-| New Horizons (−98) | 2006-01-21 | 2030-01-01 | 1 day |
+| New Horizons (−98) | 2006-01-19 | 2030-01-01 | 1 day |
 | STEREO A (−234) | 2007-01-02 | 2026-12-30 | 2 days |
 | Dawn (−203) | 2007-09-29 | 2011-08-08 | 1 day |
 | Kepler (−227) | 2009-03-09 | 2018-10-30 | 2 days |
 | Juno (−61) | 2011-08-07 | 2016-07-10 | 1 day |
 | OSIRIS-REx (−64) | 2016-09-10 | 2023-09-29 | 1 day |
-| Parker Solar Probe (−96) | 2018-08-14 | 2027-06-01 | 4 hours |
+| Parker Solar Probe (−96) | 2018-08-12 | 2027-06-01 | 4 hours |
 | James Webb Space Telescope (−170) | 2021-12-26 | 2027-06-01 | 1 day |
 
-Twenty encounters have extra 15-minute samples covering six days on each side of the chosen date. Further tables cover selected arrivals at intervals as short as five minutes. The [query list](tools/fetch-missions.py) records every window.
+## Playable journeys
 
-The [packer](tools/pack-missions.py) retains 32,615 samples. It tests cubic Hermite interpolation against omitted samples, subdividing intervals when a position error exceeds 1 km or the interval exceeds 96 days. Against the 158,647 distinct input samples before rounding, the largest difference was just over 1 km on the Parker track (1.000009 km). This check cannot bound error between samples, across manoeuvres or in the trajectory supplied by Horizons. The plotted line joins retained positions with straight segments. The spacecraft itself follows the interpolated position.
+Select **Events** then **Missions**. The interplanetary tracks begin after injection, when the rocket has sent the probe on its way. The dated squares stay in place, while the planets and the probe move. For the flyby replays we subtract the planet’s position at every sample. This keeps the planet fixed and lets you see the change of direction. In a close pass the speed is relative to that planet. In the whole flight it is relative to the Sun. The readout uses a finite difference over at most 20 seconds. A broken marker ring indicates that the central globe hides the spacecraft.
+
+- [Voyager 2](https://science.nasa.gov/mission/voyager/voyager-2/) used Jupiter, Saturn and Uranus to reach Neptune. JPL describes its early trajectory as an approximate sequence of conic sections joined at encounters. The model’s Saturn closest approach falls about two hours later than NASA’s account. Use this curve to study the turns, not to time individual observations.
+- [Cassini](https://descanso.jpl.nasa.gov/DPSummary/DESCANSO17_Cassini_RevA.pdf#page=26) passed Venus twice, Earth once and Jupiter once before entering orbit around Saturn. For its first Venus pass the model gives a height of about 284 km.
+- [Ulysses](https://science.nasa.gov/mission/ulysses/) used Jupiter to tilt its orbit so steeply that it could study the Sun’s poles. The replay covers the first pair of polar passes.
+- [New Horizons](https://science.nasa.gov/mission/new-horizons/) gained speed at Jupiter on the way to Pluto. The replay ends just after the Pluto encounter.
+- [Parker Solar Probe](https://science.nasa.gov/venus/exploration/) used seven passes by Venus to lose orbital energy and approach the Sun. The last replay centres on its close solar pass in December 2024.
+- [Apollo 11](LUNAR-FLIGHT.md) uses an independent reconstruction of the command module’s route from launch to splashdown.
+
+The close passes use rounded times near the local minimum of distance in the model. The flight path uses the stored knots and additional intermediate samples. The marker follows the interpolated trajectory. Its position divides the completed and remaining parts of the line.
+
+## Track sampling
+
+The five interplanetary departures and eleven further passes have two-minute samples. Twenty encounters have extra 15-minute samples covering six days on each side of the chosen date. Further tables cover selected arrivals at intervals as short as five minutes. The [query list](tools/fetch-missions.py) records every window.
+
+The [packer](tools/pack-missions.py) retains 33,009 samples. It tests cubic Hermite interpolation against omitted samples, subdividing intervals when a position error exceeds 1 km or the interval exceeds 96 days. Against the 187,138 distinct input samples before rounding, the largest difference was just over 1 km on the Voyager 2 track (1.000236 km). This check cannot bound error between samples, across manoeuvres or in the trajectory supplied by Horizons. The plotted line joins retained positions with straight segments. The spacecraft itself follows the interpolated position.
 
 ## Sizes and models
 
@@ -58,6 +73,6 @@ The GLB files come from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Reso
 
 ## Rebuilding the tracks
 
-The standard build uses the checked-in data and makes no Horizons requests. For a deliberate refresh, use a dedicated directory and run `python tools/fetch-missions.py DIRECTORY` then `python tools/pack-missions.py DIRECTORY`. This retrieves 44 tables sequentially through the [JPL read API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) and regenerates `src/tracks.js`. Horizons can revise both historical trajectories and predictions. Review any differences and check that all 17 tracks still cover their selected dates.
+The standard build uses the checked-in data and makes no Horizons requests. For a deliberate refresh, use a dedicated directory and run `python tools/fetch-missions.py DIRECTORY` then `python tools/pack-missions.py DIRECTORY`. This retrieves 60 tables sequentially through the [JPL read API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) and regenerates `src/tracks.js`. Horizons can revise both historical trajectories and predictions. Review any differences and check that all 17 tracks still cover their selected dates.
 
 Run `python tools/fetch-missions.py --check DIRECTORY` to compare the stored curves with all the downloaded samples offline.

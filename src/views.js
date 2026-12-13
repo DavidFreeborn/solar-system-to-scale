@@ -3,6 +3,8 @@ import {sun,byId,all,major,relative,frame,north,vector,clamp,bar,AU,DEG} from '.
 import {barycentricOffset} from './moons.js'
 import {linesIn} from './paths.js'
 import {ranges} from './rings.js'
+import {eclipseLabels} from './eclipseLabels.js'
+import {flightMarker,flybyDates} from './flightMarker.js'
 
 const local={
   earth:['Earth & Moon',420000,36000],mars:['Mars & moons',24500,1800],
@@ -276,7 +278,7 @@ const projected=(b,cam)=>b.a*cam.focal/Math.max(byId[b.parent].screen.z,b.a*.01)
 function eligible(b,cam,layer,orbit=false){
   const view=views[cam.id],kind=groupOf(b),primary=byId[b.parent]
   if(b.missing||!layer[kind])return false
-  if(cam.chart)return cam.chart.ids.has(b.id)&&(!orbit||(!cam.chart.crossing&&!cam.chart.eclipse&&!cam.chart.probe))
+  if(cam.chart)return cam.chart.ids.has(b.id)&&(!orbit||(!cam.chart.crossing&&!cam.chart.eclipse&&!cam.chart.probe&&!cam.chart.local))
   if(cam.id==='pluto-charon'&&!cam.free)return pairIds.includes(b.id)
   if(!cam.free&&(b===cam.b||view.target===b))return true
   if(cam.observer)return b!==cam.observer&&(b.screen.r>.45||major.includes(b.id)||b===sun)
@@ -314,6 +316,7 @@ export function labels(root,choose,inspect){
   guide.style.cssText='position:absolute;inset:0;width:100%;height:100%'
   root.append(guide)
   const ctx=guide.getContext('2d')
+  const annotations=eclipseLabels(root)
   const items=new Map(),loupes=new Map()
   for(const id of Object.keys(moonGroups)){
     const btn=document.createElement('button')
@@ -335,7 +338,7 @@ export function labels(root,choose,inspect){
     items.set(b,el)
   }
   const ordered=[...all].sort((a,b)=>priority(a)-priority(b)||b.r-a.r)
-  return (cam,on,blocked,layer)=>{
+  return (cam,on,blocked,layer,eclipse=false,lines={})=>{
     const dpi=Math.min(devicePixelRatio,2)
     if(guide.width!==Math.round(cam.w*dpi)||guide.height!==Math.round(cam.h*dpi)){
       guide.width=Math.round(cam.w*dpi);guide.height=Math.round(cam.h*dpi)
@@ -348,6 +351,9 @@ export function labels(root,choose,inspect){
       ctx.moveTo(x-4,y);ctx.lineTo(x+4,y);ctx.moveTo(x,y-4);ctx.lineTo(x,y+4);ctx.stroke()
     }
     const occupied=[...blocked],v=cam.free?{}:views[cam.id]
+    if(cam.chart?.journey)flightMarker(ctx,cam,occupied,on&&layer.probe,lines.on&&lines.probe)
+    annotations(ctx,cam,eclipse&&on,layer,occupied)
+    if(eclipse)on=false
     for(const btn of loupes.values())btn.hidden=true
     const list=v.target?[v.target,...ordered.filter(b=>b!==v.target)]:ordered
     for(const b of list){
@@ -418,6 +424,7 @@ export function labels(root,choose,inspect){
       }
       if(!placed)el.hidden=true
     }
+    if(cam.chart?.passes?.length&&on&&layer.probe&&lines.on&&lines.probe)flybyDates(ctx,cam,occupied)
   }
 }
 

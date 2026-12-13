@@ -10,8 +10,9 @@ import {sky} from './sky/index.js'
 import {moonMap} from './moonMap.js'
 import {layers} from './layers.js'
 import {events,moments} from './events.js'
-import {programme,eventHash,frameChart,apparentField,updateShadowCentre} from './eventViews.js'
+import {programme,eventHash,frameChart,apparentField,updateShadowCentre,shadowCamera} from './eventViews.js'
 import {eventLines} from './eventLines.js'
+import {advanceFlight,frameFlight} from './flights.js'
 import {groundPosition} from './eclipse.js'
 import {visibleFraction} from './sky/photometry.js'
 import {models,scanned,partial} from './models.js'
@@ -142,23 +143,26 @@ document.addEventListener('fullscreenchange',()=>{
 function resize(){
   renderer.setPixelRatio(Math.min(2,window.devicePixelRatio||1))
   renderer.setSize(stage.clientWidth,stage.clientHeight,false)
-  if(cam.chart?.eclipse){
+  const recompose=!event?.manualZoom&&(cam.w!==stage.clientWidth||cam.h!==stage.clientHeight)
+  if(cam.chart?.eclipse&&!cam.chart.angleView){
     const fit=(w,h)=>clamp(w/h,1,2.65)
     const factor=fit(cam.w,cam.h)/fit(stage.clientWidth,stage.clientHeight)
     cam.dist*=factor;cam.goal*=factor
   }
   cam.resize(stage.clientWidth,stage.clientHeight)
+  if(recompose&&cam.chart?.angleView)shadowCamera(cam)
+  if(recompose&&cam.chart?.journey)frameFlight(cam)
   bounds();invalidate()
 }
 function bounds(){
   const s=stage.getBoundingClientRect()
-  boxes=['caption','zoom','scale','tools','legend','magnifier'].map(id=>{
+  boxes=['caption','zoom','scale','tools','legend','magnifier','flightStats'].map(id=>{
     const r=el(id).getBoundingClientRect()
     return {left:r.left-s.left,right:r.right-s.left,top:r.top-s.top,bottom:r.bottom-s.top}
   })
 }
 new ResizeObserver(()=>{if(!historical)resize()}).observe(stage)
-for(const id of ['caption','tools','legend','magnifier'])new ResizeObserver(()=>{bounds();invalidate()}).observe(el(id))
+for(const id of ['caption','tools','legend','magnifier','flightStats'])new ResizeObserver(()=>{bounds();invalidate()}).observe(el(id))
 
 function refresh(){
   $('#toggle use').setAttribute('href',run?'#pause':'#play')
@@ -201,7 +205,7 @@ $('#calendar form').onsubmit=e=>{
 }
 el('now').onclick=()=>{speed=1;sign=1;run=true;auto=false;setDate(toJD(Date.now()))}
 el('reverse').onclick=()=>{sign*=-1;refresh();close()}
-const categories=['Eclipses','Transits','Spacecraft','Comets']
+const categories=['Eclipses','Transits','Missions','Flybys','Comets']
 for(const [index,[name,list]] of events.entries()){
   const h=document.createElement('h3')
   h.textContent=name;el('momentsList').append(h)
@@ -224,11 +228,19 @@ for(const [index,[name,list]] of events.entries()){
 function clearEvent(){
   if(!event)return
   event=null
+  setMission(false)
   el('eventBar').hidden=el('eventTime').hidden=true
   el('caption').hidden=false
   el('app').classList.remove('event')
   cam.chart=cam.sitePos=cam.midpoint=null
   resize()
+}
+function setMission(active){
+  el('app').classList.toggle('mission',active)
+  el('flightStats').hidden=!active
+  el('resetEvent').lastChild.textContent=active?'Replay':'Reset time'
+  el('resetEvent').title=active?'Play this flight from the beginning':'Return to the featured time and frame the view'
+  el('startEvent').hidden=active
 }
 function moment(row,record=true,key){
   const p=programme(row)
@@ -236,27 +248,59 @@ function moment(row,record=true,key){
   jd=p.time;run=false;auto=false;sign=1
   el('fill').checked=false
   event=p
+  setMission(!!p.journey)
+  p.eclipse=row[3]==='earth'||row[3]==='moon'
   el('eventName').textContent=p.title
   el('caption').hidden=true
   el('eventBar').hidden=el('eventTime').hidden=false
   el('app').classList.add('event')
-  el('eventViews').replaceChildren(...p.views.map(v=>{
+  const tabs=el('eventViews')
+  tabs.replaceChildren(...(p.journey?p.views.slice(0,3):p.views).map(v=>{
     const button=document.createElement('button')
     button.textContent=v.label
     button.dataset.view=v.key
     button.onclick=()=>chooseShot(v,'replace')
     return button
   }))
+  if(p.journey){
+    const list=document.createElement('select')
+    const prompt=p.key==='apollo11'?'Flight phases':'Close passes'
+    list.setAttribute('aria-label',prompt)
+    list.id='flightStages'
+    list.add(new Option(prompt,''))
+    list.options[0].disabled=true
+    const shortStage={arrival:'Arrival',orbit:'Lunar orbit',return:'Return',home:'Splashdown',earth:'Earth flyby',sun:'Perihelion'}
+    for(const v of p.views.slice(3)){
+      const compact=shortStage[v.key]||(v.key.startsWith('venus')?'Venus '+v.key.at(-1):byId[v.id].name)
+      list.add(new Option(compact,v.key))
+    }
+    list.onchange=()=>chooseShot(p.views.find(v=>v.key===list.value),'replace')
+    tabs.append(list)
+  }
   chooseShot(p.views.find(v=>v.key===key)||p.views[0],record?'push':'')
 }
 function chooseShot(v,record){
   const p=event
   const before=p.shot
   p.shot=v;p.manualZoom=false
+  if(p.journey){
+    const [start,end]=v.range
+    p.time=(start+end)/2
+    p.span=(end-start)*43200
+    // A local pass has its own clock window. Returning to the long arc
+    // leaves the marker exactly where the observer last saw it.
+    if(!before||jd<start||jd>end){
+      jd=start;sign=1;run=false
+    }
+    if(!before||before.local!==v.local||before.local&&before!==v)p.customRate=false
+    const list=el('flightStages')
+    list.value=p.views.indexOf(v)>=3?v.key:''
+    list.classList.toggle('current',!!list.value)
+  }
   if(!before||!p.customRate)speed=v.speed||p.speed
   const note=el('eventNote')
   note.textContent=v.note
-  for(const b of el('eventViews').children)b.setAttribute('aria-pressed',b.dataset.view===v.key)
+  for(const b of el('eventViews').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.view===v.key)
   locate(jd)
   resize()
   if(v.from){
@@ -269,6 +313,9 @@ function chooseShot(v,record){
     go(v.id,true,false,true)
     if(v.ids){
       frameChart(cam,p,v)
+      if(v.journey){
+        layer.show(0,'probe',true);layer.show(1,'probe',true)
+      }
       for(const group of new Set(v.ids.map(id=>groupOf(byId[id])))){
         layer.show(0,group,true);layer.show(1,group,true)
       }
@@ -279,6 +326,9 @@ function chooseShot(v,record){
         cam.az=Math.atan2(dir.y,dir.x);cam.el=.20
       }
     }
+  }
+  if(p.eclipse){
+    layer.show(0,'planet',true);layer.show(0,'moon',true)
   }
   if(record)history[record+'State'](null,'',eventHash(p,v))
   prev=performance.now();refresh()
@@ -293,11 +343,17 @@ function seekEvent(fraction){
 el('scrub').oninput=()=>seekEvent(Number(el('scrub').value)/10000)
 el('startEvent').onclick=()=>{sign=1;seekEvent(-1)}
 el('resetEvent').onclick=()=>{
-  sign=1;seekEvent(0);chooseShot(event.shot)
+  sign=1;seekEvent(event.journey?-1:0);chooseShot(event.shot)
+  if(event.journey)toggle()
 }
 el('endEvent').onclick=()=>go(cam.id,true)
 function prepareEvent(){
   const v=event.shot
+  if(v.journey){
+    text(el('flightStats'),advanceFlight(cam.chart,jd))
+    const label=eventProgress()<-.999999?'Play flight':'Replay'
+    text(el('resetEvent').lastChild,label)
+  }
   if(cam.chart?.crossing)updateShadowCentre(cam.chart)
   if(v.probe){
     const probe=byId[v.probe],target=byId[v.id]
@@ -701,7 +757,8 @@ function draw(now,elapsed){
   }
   cam.move(now,elapsed,jd)
   const {origin,dist,b,scale,id}=cam
-  const natural=layer.natural,names=layer.read(0),lines=layer.read(1)
+  const natural=layer.natural||!!(event?.eclipse&&(cam.observer||event.shot.key==='shadow'&&!cam.chart)),names=layer.read(0),lines=layer.read(1)
+  if(event?.eclipse&&!cam.chart)lines.on=false
   if(natural&&!cam.observer){
     lightTime({pos:origin},jd)
     for(const body of all)body.screen=cam.project(body)
@@ -718,7 +775,7 @@ function draw(now,elapsed){
   legend(field)
   orbits(cam,jd,lines.on,lines)
   guides(cam,lines,(eventProgress()+1)/2)
-  markers(cam,names.on,boxes,names)
+  markers(cam,names.on,boxes,names,event?.eclipse,lines)
   inset.draw(cam,jd,names.on&&names.moon,lines.on&&lines.moon)
   renderer.render(scene,cam.camera)
   const t=toDate(jd)

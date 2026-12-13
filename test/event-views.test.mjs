@@ -11,9 +11,9 @@ import {visibleFraction} from '../src/sky/photometry.js'
 const all=moments.map(programme)
 const ship=p=>byId[p.row[4]]
 const valid=new Set(rates.map(([r])=>r))
-test('All 29 events keep their original links and offer distinct, shareable views',()=>{
+test('All events keep their original links and offer distinct, shareable views',()=>{
   const addresses=new Set()
-  assert.deepEqual(events.map(([,group])=>group.length),[7,5,14,3])
+  assert.deepEqual(events.map(([,group])=>group.length),[7,5,6,14,3])
   for(const p of all){
     assert.equal(eventHash(p,p.views[0]),'#event/'+p.key)
     assert(p.views.length>=3)
@@ -27,7 +27,7 @@ test('All 29 events keep their original links and offer distinct, shareable view
       for(const id of v.ids||[])assert(byId[id],id)
     }
   }
-  assert.equal(addresses.size,104)
+  assert.equal(addresses.size,160)
 })
 test('All 14 flight paths agree with simultaneous positions in the target frame',()=>{
   let count=0

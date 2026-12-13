@@ -206,9 +206,10 @@ test('Every historical diagram is sourced and draws finite coordinates in all it
       return target[key]??((...args)=>{for(const n of args) if(typeof n==='number')assert.ok(Number.isFinite(n),String(key))})
     }
   })
-  assert.equal(new Set(models.map(m=>m.key)).size,10)
+  assert.equal(new Set(models.map(m=>m.key)).size,11)
   for(const m of models){
     assert.ok(m.centre&&m.scale&&m.wiki)
+    assert.match(m.classification,/centric/)
     assert.ok(m.refs.length && m.refs.every(([,url])=>new URL(url).protocol==='https:'))
     for(const mode of m.options.keys())for(const value of [m.start,0,m.span,-123.45]){
       draw(context,320,230,{key:m.key,mode,value,zoom:1,dx:0,dy:0,tilt:.34,labels:true})
@@ -217,8 +218,8 @@ test('Every historical diagram is sourced and draws finite coordinates in all it
 })
 
 
-test('All eight planetary systems show the Sun, Earth, Moon and five visible planets simultaneously',()=>{
-  for(const key of ['eudoxus','ptolemy','ibn','tycho','capella','copernicus','nilakantha','ellipse']){
+test('All nine planetary systems show the Sun, Earth, Moon and five visible planets simultaneously',()=>{
+  for(const key of ['eudoxus','ptolemy','ibn','tycho','capella','commentariolus','copernicus','nilakantha','ellipse']){
     const model=models.find(m=>m.key===key)
     const combined=sceneFor({key,value:model.start,mode:0},model)
     assert.deepEqual(combined.bodies.map(b=>b.name).sort(),['Earth','Jupiter','Mars','Mercury','Moon','Saturn','Sun','Venus'])
@@ -391,4 +392,111 @@ test('Kepler identifies the five regular solids as Platonic solids',()=>{
   const m=models.find(m=>m.key==='kepler')
   assert.match(m.name,/Platonic solids/)
   for(const term of ['cube','tetrahedron','dodecahedron','icosahedron','octahedron'])assert.ok(m.text.join(' ').includes(term))
+})
+
+test('Every longitude chain has its complete set of rings and radial arms at both display scales',()=>{
+  // Arms per body in order. A rolling pair has its own two arms and
+  // enclosing guide, distinct from the usual planet-carrying circles.
+  const inventory={
+    ptolemy:{Moon:1,Mercury:1,Venus:1,Mars:1,Jupiter:1,Saturn:1},
+    ibn:{Moon:2,Sun:2,Mercury:5,Venus:3,Mars:3,Jupiter:3,Saturn:3},
+    nilakantha:{Moon:1,Sun:1,Mercury:1,Venus:1,Mars:1,Jupiter:1,Saturn:1},
+    commentariolus:{Moon:2,Mercury:4,Venus:2,Mars:2,Jupiter:2,Saturn:2},
+    copernicus:{Moon:2,Earth:2,Mercury:2,Mars:1,Jupiter:1,Saturn:1}
+  }
+  for(const model of models){
+    const key=model.key
+    assert.equal(model.cycles,Boolean(inventory[key]))
+    if(!model.cycles)continue
+    for(const t of [-7,0,545,1289.37]){
+      const adapted=view(key,t)
+      for(const label of model.options.filter(s=>s==='Whole system'||s==='Orbit ratios')){
+        const scene=view(key,t,label)
+        const arms=scene.paths.filter(p=>p.epicycle)
+        assert.equal(arms.length,Object.values(inventory[key]).reduce((a,b)=>a+b))
+        for(const [name,count] of Object.entries(inventory[key])){
+          const list=arms.filter(p=>p.owner===name)
+          const rings=scene.rings.filter(r=>r.owner===name&&r.epicycle&&!r.guide)
+          assert.equal(list.length,count)
+          assert.equal(rings.length,count)
+          for(const [i,ring] of rings.entries()){
+            const {points,title}=list[i]
+            assert.ok(title&&title===ring.title)
+            close(distance(points[0],ring.centre),0)
+            close(distance(points[1],ring.centre),ring.radius)
+            if(i>0)close(distance(list[i-1].points[1],points[0]),0)
+          }
+          close(distance(body(scene,name),list.at(-1).points[1]),0)
+          if(label==='Whole system'){
+            const focused=view(key,t,name)
+            assert.deepEqual(focused.paths.filter(p=>p.epicycle&&p.owner===name).map(p=>p.points),list.map(p=>p.points))
+            close(distance(body(adapted,name),body(focused,name)),0)
+          }
+        }
+      }
+    }
+  }
+})
+
+test('Commentariolus gives the five planets two nested epicycles apiece and a separate rolling pair for Mercury',()=>{
+  const year=365+6/24+10/1440
+  for(const t of [0,29,137,year,4100]){
+    const scene=view('commentariolus',t,'Orbit ratios')
+    const circle=scene.rings.find(r=>r.owner==='Earth')
+    close(distance(circle.centre),1/25)
+    close(distance(body(scene,'Earth'),circle.centre),1)
+    const L=azimuth(body(scene,'Earth'),circle.centre)
+    for(const [i,name] of planets.entries()){
+      const rings=scene.rings.filter(r=>r.owner===name)
+      const main=rings.find(r=>!r.epicycle)
+      const [first,second]=rings.filter(r=>r.epicycle&&!r.rolling&&!r.guide)
+      close(distance(main.centre,circle.centre),0)
+      close(main.radius*25,[9.4,18,38,130+5/12,230+5/6][i])
+      close(first.radius*25,[1+41/60,.75,5+34/60,10+6/60,19+41/60][i])
+      close(second.radius*25,[34/60,.25,1+51/60,3+22/60,6+34/60][i])
+      const a=azimuth(second.centre,first.centre)
+      if(i===1)equalDirection(a,azimuth([0,0],circle.centre))
+      const l=azimuth(first.centre,circle.centre)
+      equalDirection(azimuth(body(scene,name),second.centre),2*(i<2?L:l)-a+(i===0?0:Math.PI))
+      if(i===0){
+        for(const r of rings.filter(r=>r.rolling))close(r.radius*25,14.5/60)
+        close(distance(first.centre,circle.centre)*25,9.4-29/60*Math.cos(2*(L-a)))
+      }else close(distance(first.centre,circle.centre),main.radius)
+    }
+    const [main,a,b]=scene.rings.filter(r=>r.owner==='Moon')
+    close(a.radius/main.radius,19/180)
+    close(a.radius/b.radius,4.75)
+  }
+})
+
+test('Mercury in On the Revolutions travels along a diameter of length 380 when Earth’s orbital radius is 10,000',()=>{
+  for(let t=-120;t<120;t+=3){
+    const scene=view('copernicus',t,'Orbit ratios')
+    const [moving,main,guide,first,second]=scene.rings.filter(r=>r.owner==='Mercury')
+    assert.ok(moving.movingCentre&&guide.guide&&first.rolling&&second.rolling)
+    close(first.radius*10000,95)
+    close(second.radius*10000,95)
+    close(guide.radius*10000,190)
+    close(main.radius*10000,3763)
+    close(moving.radius*10000,212)
+    const {centre,L}=annual(t)
+    close(distance(centre,moving.centre)*10000,736)
+    const a=(211.5+t/365/63)*deg
+    equalDirection(azimuth(moving.centre,centre),a)
+    equalDirection(azimuth(main.centre,moving.centre),2*L-a)
+    const p=body(scene,'Mercury')
+    equalDirection(azimuth(p,main.centre),azimuth(guide.centre,main.centre))
+    close(distance(p,main.centre)*10000,3763-190*Math.cos(2*(L-a)))
+  }
+})
+
+test('Every mean Sun marker comes with a caption explaining its place in that calculation',()=>{
+  for(const model of models.filter(m=>['ibn','nilakantha'].includes(m.key))){
+    for(const mode of model.options.keys()){
+      if(model.flatModes?.includes(mode))continue
+      const scene=sceneFor({key:model.key,mode,value:0},model)
+      assert.ok(scene.joints.some(j=>j.meanSun))
+      assert.match(model.lines[mode],/mean Sun/)
+    }
+  }
 })
