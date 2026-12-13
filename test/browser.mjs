@@ -135,6 +135,15 @@ try{
      await click('#site-analytics-consent #close')
    }
    await p.tap('#find');await p.fill('#query','Triton');await p.tap('#results [data-go=triton]');await ready('triton')
+   if(width===390){
+     await p.tap('#links button:last-child')
+     await p.waitForSelector('#message:enabled')
+     const status=await p.locator('#message').boundingBox()
+     const zoom=await p.locator('#zoom').boundingBox()
+     assert(status.y+status.height<=zoom.y)
+     await shot('triton')
+     await p.tap('#message')
+   }
    await click('#options');await click('.openMethods:visible');await p.keyboard.press('Escape')
    reports.push(width+'x'+height)
  }

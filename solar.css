@@ -140,6 +140,7 @@ dt,#note{color:var(--soft)}
   #caption{top:12px}
   #title{font-size:32px}
   #zoom{flex-direction:row-reverse}
+  #message{width:max-content;max-width:calc(100% - 24px);bottom:calc(clamp(16px,3.5vh,38px) + 54px);min-height:37px}
   #zoom button{width:44px}
   #fitView{border-block:none;border-inline:1px solid var(--edge)}
   footer{min-height:64px;padding-inline:8px}
