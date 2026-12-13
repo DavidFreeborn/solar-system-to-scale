@@ -32,7 +32,7 @@ These are the inclusive endpoints of the stored samples. The number after each m
 
 Select **Events** then **Missions**. The interplanetary tracks begin after injection, when the rocket has sent the probe on its way. The dated squares stay in place, while the planets and the probe move. For the flyby replays we subtract the planet’s position at every sample. This keeps the planet fixed and lets you see the change of direction. In a close pass the speed is relative to that planet. In the whole flight it is relative to the Sun. The readout uses a finite difference over at most 20 seconds. A broken marker ring indicates that the central globe hides the spacecraft.
 
-- [Voyager 2](https://science.nasa.gov/mission/voyager/voyager-2/) used Jupiter, Saturn and Uranus to reach Neptune. JPL describes its early trajectory as an approximate sequence of conic sections joined at encounters. The model’s Saturn closest approach falls about two hours later than NASA’s account. Use this curve to study the turns, not to time individual observations.
+- [Voyager 2](https://science.nasa.gov/mission/voyager/voyager-2/) used Jupiter, Saturn and Uranus to reach Neptune. Around each giant planet the replay uses a separate JPL reconstruction. The early cruise trajectory is approximate.
 - [Cassini](https://descanso.jpl.nasa.gov/DPSummary/DESCANSO17_Cassini_RevA.pdf#page=26) passed Venus twice, Earth once and Jupiter once before entering orbit around Saturn. For its first Venus pass the model gives a height of about 284 km.
 - [Ulysses](https://science.nasa.gov/mission/ulysses/) used Jupiter to tilt its orbit so steeply that it could study the Sun’s poles. The replay covers the first pair of polar passes.
 - [New Horizons](https://science.nasa.gov/mission/new-horizons/) gained speed at Jupiter on the way to Pluto. The replay ends just after the Pluto encounter.
@@ -41,11 +41,28 @@ Select **Events** then **Missions**. The interplanetary tracks begin after injec
 
 The close passes use rounded times near the local minimum of distance in the model. The flight path uses the stored knots and additional intermediate samples. The marker follows the interpolated trajectory. Its position divides the completed and remaining parts of the line.
 
+## The Voyager encounters
+
+The [JPL archive](https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/) contains detailed trajectories for the two Jupiter passes (JUP230), both Saturn passes (SAT337), Uranus (URA182) and Neptune (NEP097). The table gives the nearest minute and approximate distance **from the planet’s centre** in the orrery. A height above the clouds would be smaller by a planetary radius, which varies with latitude.
+
+| Spacecraft | Planet | Closest approach in UTC | Centre distance in km |
+| --- | --- | --- | ---: |
+| Voyager 1 | Jupiter | 5 March 1979, 12:05 | 348,900 |
+| Voyager 1 | Saturn | 12 November 1980, 23:46 | 184,100 |
+| Voyager 2 | Jupiter | 9 July 1979, 22:29 | 721,700 |
+| Voyager 2 | Saturn | 26 August 1981, 03:24 | 161,100 |
+| Voyager 2 | Uranus | 24 January 1986, 17:59 | 107,200 |
+| Voyager 2 | Neptune | 25 August 1989, 03:56 | 29,240 |
+
+For Voyager 2 at Saturn the [NASA overview](https://science.nasa.gov/mission/voyager/voyager-2/) gives 01:21 UT. The [Planetary Data System mission record](https://search-pdsppi.igpp.ucla.edu/mission/VOYAGER) gives 03:24 UTC. The replay follows [JPL’s SAT337 analysis](https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/readme.vgr2.sat337.txt), which agrees with the mission record to the minute.
+
+The [encounter packer](tools/pack-voyager.py) evaluates each spacecraft’s position and velocity relative to the planet system’s centre of mass, then adds the position and velocity of that centre relative to the Sun from DE440s. It uses the reconstructed states within two days of each reference minute. Over the next three days on either side a smooth interpolation joins them to the longer Horizons track. The interpolation matches position and velocity at both ends. The joins are a display choice, so they cannot establish a manoeuvre or its timing.
+
 ## Track sampling
 
 The five interplanetary departures and eleven further passes have two-minute samples. Twenty encounters have extra 15-minute samples covering six days on each side of the chosen date. Further tables cover selected arrivals at intervals as short as five minutes. The [query list](tools/fetch-missions.py) records every window.
 
-The [packer](tools/pack-missions.py) retains 33,009 samples. It tests cubic Hermite interpolation against omitted samples, subdividing intervals when a position error exceeds 1 km or the interval exceeds 96 days. Against the 187,138 distinct input samples before rounding, the largest difference was just over 1 km on the Voyager 2 track (1.000236 km). This check cannot bound error between samples, across manoeuvres or in the trajectory supplied by Horizons. The plotted line joins retained positions with straight segments. The spacecraft itself follows the interpolated position.
+Before the Voyager corrections the [Horizons packer](tools/pack-missions.py) retains 33,009 samples. It tests cubic Hermite interpolation against omitted samples, subdividing intervals when a position error exceeds 1 km or the interval exceeds 96 days. Against the 187,138 distinct input samples before rounding, the largest difference was just over 1 km on the Voyager 2 track (1.000236 km). This check cannot bound error between samples, across manoeuvres or in the trajectory supplied by Horizons. The plotted line joins retained positions with straight segments. The spacecraft itself follows the interpolated position.
 
 ## Sizes and models
 
@@ -75,4 +92,8 @@ The GLB files come from [NASA 3D Resources](https://github.com/nasa/NASA-3D-Reso
 
 The standard build uses the checked-in data and makes no Horizons requests. For a deliberate refresh, use a dedicated directory and run `python tools/fetch-missions.py DIRECTORY` then `python tools/pack-missions.py DIRECTORY`. This retrieves 60 tables sequentially through the [JPL read API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) and regenerates `src/tracks.js`. Horizons can revise both historical trajectories and predictions. Review any differences and check that all 17 tracks still cover their selected dates.
 
-Run `python tools/fetch-missions.py --check DIRECTORY` to compare the stored curves with all the downloaded samples offline.
+Run `python tools/fetch-missions.py --check DIRECTORY` to compare the base curves with the downloaded Horizons samples offline.
+
+For the Voyager passes, put [de440s.bsp](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp) and the six [encounter files](https://naif.jpl.nasa.gov/pub/naif/VOYAGER/kernels/spk/) named in the packer in the same directory. With NumPy, SciPy and SpiceyPy installed, run `python tools/pack-voyager.py DIRECTORY` after packing Horizons. The script prints the input hashes and writes `src/voyager-data.js`. It samples at one-minute intervals, includes the original Horizons knots and retains 2,091 samples across the six ten-day windows. It subdivides whenever the position error at an input sample exceeds 15 metres or an interval exceeds one hour.
+
+The [regression checks](test/geometry-audit.test.mjs) use a separate instant half a minute off that grid at each encounter. The six heliocentric positions agree with SPICE to within 20 metres. After subtracting the separately compressed planetary system position, the largest difference at those instants is about 103 metres. These checks measure numerical fidelity at selected times. They do not establish the accuracy of the underlying navigation solutions.

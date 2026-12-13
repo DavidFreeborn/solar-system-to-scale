@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {sun,byId,all,major,relative,frame,north,vector,clamp,bar,AU,DEG} from './space.js'
 import {barycentricOffset} from './moons.js'
-import {linesIn} from './paths.js'
+import {linesIn,wildExtentAU} from './paths.js'
 import {ranges} from './rings.js'
 import {eclipseLabels} from './eclipseLabels.js'
 import {flightMarker,flybyDates} from './flightMarker.js'
@@ -100,6 +100,7 @@ function pose(view,jd){
 const mix=(a,b,t)=>a+(b-a)*t
 const smooth=t=>t*t*(3-2*t)
 const logmix=(a,b,t)=>Math.exp(mix(Math.log(a),Math.log(b),t))
+const wildExtent=jd=>wildExtentAU(jd)*AU||views['wild-orbit'].extent
 export class Camera{
   constructor(){
     this.camera=new T.PerspectiveCamera(36,1,.00001,1e13)
@@ -123,7 +124,8 @@ export class Camera{
     const {az,el}=pose(view,jd)
     const aspect=this.w/this.h
     const fitOrbit=b===sun?clamp(4.44/aspect,3.38,4.44):4.42
-    const dist=extent?extent*fitOrbit:b.r*Math.hypot(1,fit(b)*4.97)
+    this.orbitExtent=id==='wild-orbit'?wildExtent(jd):extent
+    const dist=extent?this.orbitExtent*fitOrbit:b.r*Math.hypot(1,fit(b)*4.97)
     if(this.b&&!instant&&!this.motion.matches){
       const delta=this.b.pos.clone().add(this.pan).sub(b.pos)
       const peak=Math.max(this.dist,dist,delta.length()*2.35)
@@ -207,6 +209,14 @@ export class Camera{
   }
   move(now,elapsed,jd){
     const oldDistance=this.dist
+    if(this.id==='wild-orbit'&&!this.free&&!this.observer){
+      // Preserve the user's zoom factor when scrubbing across the flyby.
+      const extent=wildExtent(jd)
+      if(this.orbitExtent!==extent){
+        this.goal=clamp(this.goal*extent/this.orbitExtent,1.055*sun.r,1.3e11)
+        this.orbitExtent=extent
+      }
+    }
     const f=this.flight
     if(f){
       const x=clamp((now-f.start)/f.duration,0,1)

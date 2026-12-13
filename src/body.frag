@@ -5,7 +5,7 @@ varying vec2 coord;
 varying float cavity;
 uniform float eclipseRim;
 uniform bool natural, neptune, pluto;
-uniform float relief, mapMidtone;
+uniform float relief, mapMidtone, longitudeOffset;
 uniform bool projectMap, shadeEnabled, sampleOrigin;
 uniform mat4 shadeMatrix;
 uniform sampler2D shadeMap;
@@ -45,13 +45,13 @@ float transmission(vec3 ray){
 }
 float saturnU(float r) {
   // Piecewise registration of the C, B, Cassini and A boundaries in the strip.
-  if(r<91975.)return mix(.054,.317,(r-74658.)/(91975.-74658.));
+  if(r<91975.)return mix(.054,.317,(r-74491.)/(91975.-74491.));
   if(r<117500.)return mix(.317,.673,(r-91975.)/(117500.-91975.));
   if(r<122050.)return mix(.673,.725,(r-117500.)/4550.);
   return mix(.725,.943,(r-122050.)/14720.);
 }
 vec4 saturnRing(float r){
-  if(r<74658.||r>136770.||abs(r-133590.)<162.||abs(r-136505.)<21.)return vec4(0.);
+  if(r<74491.||r>136770.||(r>133423.&&r<133745.)||(r>136487.&&r<136522.))return vec4(0.);
   return texture2D(rings,vec2(saturnU(r),.5));
 }
 float terrainSun(vec3 pos,float incidence){
@@ -76,7 +76,7 @@ void main(){
     N=normalize(N-east*slope.x-cross(N,east)*slope.y);
   }
   float mu=dot(N,L);
-  vec2 uv=pluto?coord+vec2(.5,0.):coord;
+  vec2 uv=coord+vec2(longitudeOffset,0.);
   if(projectMap){
     vec3 ray=normalize(localDir);
     uv=vec2(.5+atan(-ray.z,ray.x)/(2.*PI),.5-asin(clamp(ray.y,-1.,1.))/PI);

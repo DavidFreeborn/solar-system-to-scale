@@ -1,8 +1,8 @@
 #include <common>
 #include <logdepthbuf_pars_fragment>
-varying vec3 p, eye;
+varying vec3 p, eye, localDir, localLight;
 uniform vec3 pole, light, axes, tint;
-uniform float fill, opacity, solarRadius;
+uniform float fill, opacity, solarRadius, sunDistance;
 uniform bool ringed;
 uniform sampler2D rings;
 RING_PROFILE
@@ -10,9 +10,10 @@ void main(){
   #include <logdepthbuf_fragment>
   vec4 a=ringed?saturnRing(length(p)*58232.):vec4(tint,opacity);
   if(a.a<.001)discard;
-  // Distance to the light ray after scaling the polar axis to a unit sphere.
-  vec3 q=p/axes.x+pole*dot(p,pole)*(1./axes.y-1./axes.x);
-  vec3 ray=normalize(light/axes.x+pole*dot(light,pole)*(1./axes.y-1./axes.x));
+  // Transform the ray as well as the ring into unit-sphere coordinates.
+  // Haumea's two equatorial axes differ by more than 300 km.
+  vec3 q=localDir/axes;
+  vec3 ray=normalize((localLight-localDir/sunDistance)/axes);
   float t=max(0.,-dot(q,ray));
   float soft=max(.00015,t*solarRadius);
   float visible=smoothstep(1.-soft,1.+soft,length(q+t*ray));

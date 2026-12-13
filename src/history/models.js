@@ -62,15 +62,15 @@ const diagrams=[
       'The shell of Mercury meets those of the Moon and Venus. Ptolemy’s figures leave a gap between Venus and the Sun.'
     ],
     text:[
-      'Each epicycle is a circle whose centre moves on a larger circle, the deferent. Seen from a point called the equant, that centre turns at a steady rate. The radii, offsets and directions of greatest distance follow the Almagest.',
+      'An epicycle is a circle whose centre moves on a larger circle, the deferent. For each of the five planets, the centre of the epicycle turns at a steady rate when seen from a point called the equant. The radii, offsets and directions of greatest distance follow the Almagest.',
       'Ptolemy used the Sun’s average motion to set the pace of the epicycle centres of Mercury and Venus. For Mars, Jupiter and Saturn, it sets the pace of the final arm. The Sun itself moves on an off-centre circle.',
-      'Mercury adds a rotating crank. The Moon uses the second lunar theory, with a moving centre and the opposite point that determines how the epicycle turns. The Sun follows an off-centre circle.',
+      'A rotating crank moves the centre of Mercury’s deferent. The Moon’s deferent also has a moving centre. The point opposite that centre across Earth determines the direction from which to measure the Moon’s turn on its epicycle.',
       'That gives six body-carrying epicycles in the longitude models, one each for the five planets and the Moon. The circles moving the centres of Mercury’s and the Moon’s deferents have a different job.',
       'The angular rates come from the Almagest. The planetary views add a trail. The drawing leaves out latitude, daily rotation and the tables for particular dates.',
       scheme,
       'Planetary shells uses a different work, the Planetary Hypotheses. The rings show near and far limits in Earth radii. Each marker uses its direction from the Almagest and sits on the outer boundary. Its distance shows the outer limit. The actual distance would vary.'
     ],
-    refs:[ancient,['Dennis Duke · Planetary mean motions (PDF)','https://www.sc.fsu.edu/~dduke/plan_mean_motions.pdf'],['University of Michigan · Ptolemy’s model','https://www.early-astronomy-um.org/ancient_almagest1.php'],['Alexander Jones · Planetary parameters, table 2 (PDF)','https://archive.nyu.edu/bitstream/2451/61289/2/10.%20Jones.pdf#page=18'],['Dennis Duke · Mars in the Almagest (PDF)','https://people.sc.fsu.edu/~dduke/outer3.pdf#page=8'],jpl]
+    refs:[ancient,['Jones and Duke · Planetary mean motions (PDF)','https://www.sc.fsu.edu/~dduke/plan_mean_motions.pdf'],['University of Michigan · Ptolemy’s model','https://www.early-astronomy-um.org/ancient_almagest1.php'],['Alexander Jones · Planetary parameters, table 2 (PDF)','https://archive.nyu.edu/bitstream/2451/61289/2/10.%20Jones.pdf#page=18'],['Dennis Duke · Mars in the Almagest (PDF)','https://people.sc.fsu.edu/~dduke/outer3.pdf#page=8'],jpl]
   },
   {
     ...basic,key:'capella',name:'Martianus Capella',date:'5th century',centre:'Earth',scale:spacing,wiki:wiki('Martianus_Capella'),options:bodies,
@@ -109,10 +109,10 @@ const diagrams=[
       'The mean Sun is an imaginary point that circles Earth evenly once a year. It gives the position of the first solar epicycle’s centre. The two epicycles carry the true Sun ahead of this point or behind it. The same steady yearly motion governs one arm of each planetary model.',
       'The Moon’s two small radii are 6 + 35⁄60 and 1 + 25⁄60 when the main radius is 60. The first two epicycles of each outer planet have radii in the ratio three to one. Venus has its own pair. Mercury adds two opposite rotations to change the length of its final arm.',
       'An epicycle can carry the centre of the next one. Al-Ṭūsī had already used extra epicycles to replace the equant in the 13th century. The Ṭūsī couple shows how a point can move along a straight line through two rotations.',
-      'The Sun and Moon use the rates given by Roberts. The five planets use Almagest rates for comparison. The diagrams use illustrative directions of apogee with a slow drift. They leave out latitude.',
+      'The Sun and Moon use the rates given by Roberts. The planetary rates and directions of apogee follow Penchèvre’s edition of Ibn al-Shāṭir. Each apogee, the direction of greatest distance, advances one degree in 60 years. The starting positions are illustrative. The drawing omits latitude.',
       scheme
     ],
-    refs:[pair,['Owen Gingerich · Islamic astronomy','https://faculty.kfupm.edu.sa/phys/alshukri/PHYS215/Islamic_astronomy.htm'],['Kennedy and Roberts · The planetary theory of Ibn al-Shāṭir','https://doi.org/10.1086/348774'],comparison,['Victor Roberts · Solar and lunar theory (PDF)','https://www2.kenyon.edu/Depts/Math/Aydin/Teach/Fall21/128/PreCopernican.pdf#page=5'],linton]
+    refs:[['Erwan Penchèvre · Ibn al-Shāṭir’s planetary models, pp. 455, 474–476 and 482–484 (PDF)','https://www.penchevre.fr/ibnalshatir.pdf#page=456'],pair,['Owen Gingerich · Islamic astronomy','https://faculty.kfupm.edu.sa/phys/alshukri/PHYS215/Islamic_astronomy.htm'],['Kennedy and Roberts · The planetary theory of Ibn al-Shāṭir','https://doi.org/10.1086/348774'],comparison,['Victor Roberts · Solar and lunar theory (PDF)','https://www2.kenyon.edu/Depts/Math/Aydin/Teach/Fall21/128/PreCopernican.pdf#page=5'],linton]
   },
   {
     ...basic,key:'nilakantha',name:'Nīlakaṇṭha Somayājī',date:'Around 1500',centre:'Earth',scale:spacing,scales:{1:proportions,9:'The five rings show steps in the calculation. Blue marks the mean Sun’s direction.'},wiki:wiki('Nilakantha_Somayaji'),options:['Whole system','Orbit ratios',...order,'Mars in four steps'],

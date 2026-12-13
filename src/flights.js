@@ -1,6 +1,6 @@
 import {byId,positionAt,vector,north,toJD,toDate,km} from './space.js'
 import {apolloTimes,apolloPosition} from './lunarJourney.js'
-import {tracks} from './tracks.js'
+import {tracks} from './missions.js'
 import {dynamicalDays} from './planets.js'
 
 const stamp=iso=>toJD(Date.parse(iso+'Z'))
@@ -32,9 +32,9 @@ const voyages=[
     bodies:['sun','earth','jupiter','saturn','uranus','neptune'],
     stages:[
       pass('jupiter','jupiter','1979-07-09T22:29',22,3600,'Jupiter accelerates Voyager 2 towards Saturn.'),
-      pass('saturn','saturn','1981-08-26T03:23',6,600,'Saturn turns Voyager 2 towards Uranus. This early trajectory is approximate.'),
-      pass('uranus','uranus','1986-01-24T17:57',4,600,'The turn at Uranus sets the course for Neptune, more than three years away.'),
-      pass('neptune','neptune','1989-08-25T04:02',1.7,600,'The probe passes over Neptune’s north pole. Gravity bends its path south towards Triton.')
+      pass('saturn','saturn','1981-08-26T03:24',6,600,'Saturn turns Voyager 2 towards Uranus.'),
+      pass('uranus','uranus','1986-01-24T17:59',4,600,'The turn at Uranus sets the course for Neptune, more than three years away.'),
+      pass('neptune','neptune','1989-08-25T03:56',1.7,600,'The probe passes over Neptune’s north pole. Gravity bends its path south towards Triton.')
     ]},
   {id:'cassini',title:'Cassini’s four gravity assists',speed:8640000,end:'2004-07-02T00:00',
     note:'Two passes by Venus, one by Earth and one by Jupiter give Cassini enough speed to reach Saturn.',

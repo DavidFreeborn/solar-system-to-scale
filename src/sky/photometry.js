@@ -1,5 +1,5 @@
 import {Vector3} from 'three'
-import {overlap,AU,DEG,clamp,pole} from '../space.js'
+import {overlap,AU,DEG,clamp,frame} from '../space.js'
 
 // Circular, opaque silhouettes. Skip the observer's own globe, foreground
 // spacecraft and bodies beyond the light source. Use the largest overlap,
@@ -32,9 +32,9 @@ function lambert(a){
   const t=a*DEG
   return Math.max(1e-12,(Math.sin(t)+(Math.PI-t)*Math.cos(t))/Math.PI)
 }
-export function phaseMagnitude(id,a,latSun=0,latEye=0){
+export function phaseMagnitude(id,a,latSun=0,latEye=0,year=2000){
   const max=limits[id]
-  if(a>max)return phaseMagnitude(id,max,latSun,latEye)-2.5*Math.log10(lambert(a)/lambert(max))
+  if(a>max)return phaseMagnitude(id,max,latSun,latEye,year)-2.5*Math.log10(lambert(a)/lambert(max))
   switch(id){
     case 'mercury':return -.613+a*(.06328+a*(-.0016336+a*(3.3644e-5+a*(-3.4265e-7+a*(1.6893e-9-3.0334e-12*a)))))
     case 'venus':return a<=163.7 ? -4.384+a*(-.001044+a*(.0003687+a*(-2.814e-6+8.938e-9*a))) :
@@ -56,9 +56,16 @@ export function phaseMagnitude(id,a,latSun=0,latEye=0){
     }
     case 'uranus':{
       const planetographic=b=>Math.abs(Math.atan(Math.tan(b)/(24973/25559)**2))
-      return -7.110-.00042*(planetographic(latSun)+planetographic(latEye))/DEG+a*(.006587+.0001045*a)
+      // Eq. 14 at Earth-viewable phase angles. The Voyager fit in Eq. 15
+      // overestimates the change close to opposition.
+      return -7.110-.00042*(planetographic(latSun)+planetographic(latEye))/DEG+(a>3.1?a*(.006587+.0001045*a):0)
     }
-    case 'neptune':return -7+a*(.007944+.00009617*a)
+    case 'neptune':{
+      // Eq. 16 tracks Neptune's brightening from 1980 to 2000. For large
+      // phases the change with phase in Eq. 17 is extrapolated before 2000.
+      const base=year>=2000?-7:-6.89-.0054*Math.max(0,year-1980)
+      return base+(a>1.9?a*(.007944+.00009617*a):0)
+    }
   }
 }
 export function planetMagnitude(body,observer){
@@ -67,9 +74,10 @@ export function planetMagnitude(body,observer){
   const a=body.pos.angleTo(delta)/DEG
   let latSun=0,latEye=0
   if(body.id==='saturn'||body.id==='uranus'){
-    const axis=pole(body.ra,body.dec)
+    const axis=new Vector3(0,1,0).applyQuaternion(frame(body,body.emission??2451545))
     latSun=body.pos.angleTo(axis)-Math.PI/2
     latEye=delta.angleTo(axis)-Math.PI/2
   }
-  return 5*Math.log10(body.pos.length()*delta.length()/(AU*AU))+phaseMagnitude(body.id,a,latSun,latEye)
+  const year=2000+((body.emission??2451545)-2451545)/365.25
+  return 5*Math.log10(body.pos.length()*delta.length()/(AU*AU))+phaseMagnitude(body.id,a,latSun,latEye,year)
 }

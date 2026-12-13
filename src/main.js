@@ -1,11 +1,13 @@
 import * as T from 'three'
 import {article} from './articles.js'
 import {rates} from './rates.js'
-import {all,byId,major,sun,family,locate,lightTime,frame,km,timeSpan,first,last,toDate,toJD,clamp,vector,north} from './space.js'
+import {all,byId,major,sun,family,locate,positionAt,lightTime,frame,km,timeSpan,first,last,toDate,toJD,clamp,vector,north} from './space.js'
 import {Camera,views,short,labels,paths,groupOf,detailedSides} from './views.js'
 import {openHistory,closeHistory} from './history/index.js'
 import {population} from './minor/index.js'
 import {available} from './missions.js'
+import {extrapolatedMoon} from './moons.js'
+import {wildEncounter} from './paths.js'
 import {sky} from './sky/index.js'
 import {moonMap} from './moonMap.js'
 import {layers} from './layers.js'
@@ -517,7 +519,7 @@ function caption(){
     }
     links.append(mapped)
   }
-  el('reading').textContent=cam.free?'Free view. Drag to look around. W A S D to travel, Q and E to move up and down.':cam.observer?'Looking at '+b.name+' from '+cam.observer.name+'.':v.extent?'The view follows the centre of '+b.name+'. The scale bar measures distance at that depth.':b.name+'. '+dim(b)+' '+size(b)+'. '+(b.period?'One orbit around '+byId[b.parent].name+' takes about '+timeSpan(b.period)+'.':'')
+  el('reading').textContent=cam.free?'Free view. Drag to look around. W A S D to travel, Q and E to move up and down.':cam.observer?'Looking at '+b.name+' from '+cam.observer.name+'.':v.extent?'The view follows the centre of '+b.name+'. The scale bar measures distance at that depth.':b.name+'. '+dim(b)+' '+size(b)+'. '+(b.period?'One orbit around '+orbitCentre(b)+' takes about '+timeSpan(b.period)+'.':'')
   bounds()
 }
 function go(id,instant=false,record=true,keepEvent=false){
@@ -576,6 +578,10 @@ function free(){
   cam.detach();clearEvent();cam.hover=null;caption();invalidate()
 }
 el('release').onclick=free
+function orbitCentre(b){
+  return b.parent==='pluto'?'Pluto and Charon’s shared centre of mass':byId[b.parent].name
+}
+const nominal=b=>b.parent==='sun'&&b.epochJD&&!b.mission
 function cycle(direction){
   const group=quick.includes(cam.id)?quick:views[cam.id].target?all.filter(b=>b.parent===cam.b.id).map(b=>b.id+'-orbit'):views[cam.id].extent?routes:all.filter(b=>b.kind===cam.b.kind&&b.parent===cam.b.parent).map(b=>b.id)
   const nav=group.length>1?group:views[cam.id].target?routes:all.filter(b=>b.parent===cam.b.parent).map(b=>b.id)
@@ -590,18 +596,21 @@ el('details').onclick=()=>{
     const dt=document.createElement('dt'),dd=document.createElement('dd')
     dt.textContent=a;dd.textContent=c;v.append(dt,dd)
   }
+  // Keep distances at the clock time even when the camera shows delayed light.
+  const now=positionAt(b,jd)
   line('Type',kind[b.kind]);line(dim(b),size(b))
   if(b.eq&&b.eq!==b.r)line('Equatorial width',km(2*b.eq,5))
   if(b.polar&&b.polar!==b.r)line('Polar width',km(2*b.polar,5))
   if(b.parent){
-    line(b.mission?'Reference body':'Orbits',byId[b.parent].name)
-    line('Distance between centres',km(b.rel.length(),5))
-    if(b.period)line('Orbital period',timeSpan(b.period))
+    line(b.mission?'Reference body':'Orbits',orbitCentre(b))
+    line(b.parent==='pluto'?'Distance from Pluto':'Distance between centres',km(now.distanceTo(positionAt(byId[b.parent],jd)),5))
+    if(b.period)line(nominal(b)?'Nominal orbital period':'Orbital period',timeSpan(b.period))
+    if(extrapolatedMoon(b,jd))line('Position','Extrapolated beyond the fitted dates')
     button(more,byId[b.parent].name,b.parent)
     button(more,b.mission?'Flight path':'Show orbit',b.id+'-orbit')
   }
   if(b.wRate)line('Rotation period',timeSpan(Math.abs(360/b.wRate)))
-  if(b.kind==='moon'||b.kind==='craft')line('Distance from Sun',km(b.pos.length(),5))
+  if(b.kind==='moon'||b.kind==='craft')line('Distance from Sun',km(now.length(),5))
   if(b.mission)line('Track',dateFmt.format(toDate(b.start))+' – '+dateFmt.format(toDate(b.end)))
   else if(b.kind==='craft')line('Orbit epoch',dateFmt.format(toDate(b.epochJD)))
   line('At',dateFmt.format(toDate(jd))+' · '+toDate(jd).toISOString().slice(11,19)+' UTC')
@@ -631,19 +640,19 @@ function note(b){
   }
   if(info[b.id])return info[b.id]
   if(b.description)return b.description
-  if(b.mission)return 'JPL Horizons supplies the spacecraft’s path for the dates shown. It includes predictions where available. The deployed span, equipment and pointing are approximate.'+(b.id==='pioneer11'?' Pioneer 11 uses the similar Pioneer 10 model.':'')
+  if(b.mission)return (b.mesh==='voyager'?'The path combines JPL’s reconstructed giant planet flybys with cruise data from Horizons.':'JPL Horizons supplies the spacecraft’s path for the dates shown.')+' The track includes predictions where available. The deployed span, equipment and pointing are approximate.'+(b.id==='pioneer11'?' Pioneer 11 uses the similar Pioneer 10 model.':'')
   if(b.kind==='craft')return 'The model covers three days on either side of the orbit epoch in December 2026. It cannot predict individual passes overhead. The attitude and equipment configuration are examples.'
   if(['ariel','oberon','umbriel','titania','miranda'].includes(b.id))return 'Voyager 2 photographed mainly one hemisphere. The plain hemisphere has little or no mapped detail. Mapped side adds inspection lighting and boosts the contrast of the observed terrain.'
   if(partial.has(b.id))return 'The spacecraft mosaic covers only part of this body. Plain grey areas mark gaps in the map. The brightness and edges of the mosaic depend on the original lighting.'
   if(['pan','atlas','pandora','proteus','larissa'].includes(b.id))return 'The shape follows a reconstruction from spacecraft images. The lighting reveals the terrain of that mesh. The model uses a uniform colour because there is no registered global surface image here.'
   if(scanned.has(b.id))return 'The shape comes from spacecraft observations. '+(b.metric?'The model is scaled along its long axis.':'The mean diameter is the diameter of a sphere of the same volume.')+' The orientation and surface shading are approximate.'
   return ({sun:'The nominal radius is 695,700 km. The image shows the photosphere in enhanced colour. The glow outside the disc illustrates glare.',
-    earth:'The planet turns beneath a fixed cloud pattern. The same direction to the Sun determines the terminator, the visibility of city lights and the shadows of eclipses.',
+    earth:'The cloud pattern rotates with Earth. The direction to the Sun determines the day–night boundary, the visibility of city lights and the shadows of eclipses.',
     saturn:'The main rings extend to 136,770 km from the centre. Saturn casts a shadow on them and they cast a shadow on Saturn.',
     mars:'The shading follows slopes measured by the Mars Orbiter Laser Altimeter. The surface map records a mixture of seasons and lighting conditions.',
     neptune:'Neptune has a blue-green hue close to Uranus’s. This view reduces the blue contrast in the older map. The colours remain approximate.',
     charon:'Pluto and Charon both turn once per mutual orbit. Their shared centre of mass lies about 2,100 km from Pluto’s centre, outside Pluto itself.',
-    moon:'Lunar Orbiter Laser Altimeter measurements give the surface slopes. The Moon keeps approximately the same face towards Earth. Its distance varies along its orbit.',
+    moon:'Lunar Orbiter Laser Altimeter measurements give the surface slopes. The Moon turns once per orbit. Its tilt and changing orbital speed let us see a little way around its edges. This apparent rocking is called libration.',
   })[b.id]||'The surface map combines observations taken at different times. Image seams, missing coverage and contrast adjustments can affect its appearance.'
 }
 el('labels').onpointerover=e=>{cam.hover=byId[e.target.dataset.key];invalidate()}
@@ -790,7 +799,14 @@ function draw(now,elapsed){
   else if(selectedTracks().some(x=>jd===x.end||jd===x.start))status='End of available track'
   else if(!event&&!cam.moving&&b.screen.r>5&&b.obscured<.001)status='In shadow'
   const v=views[id]
-  if(v.target&&!cam.free)text(el('measure'),v.target.mission?dateFmt.format(toDate(v.target.start))+' – '+dateFmt.format(toDate(v.target.end)):timeSpan(v.target.period)+' per orbit')
+  if(!status&&extrapolatedMoon(v.target||b,jd))status=(v.target||b).name+' · Extrapolated position'
+  if(v.target&&!cam.free){
+    const x=v.target
+    text(el('measure'),x.mission?dateFmt.format(toDate(x.start))+' – '+dateFmt.format(toDate(x.end)):
+      x.id==='wild'&&wildEncounter(jd)?'Jupiter flyby · 1970–1981 track':
+      x.id==='wild'&&t.getUTCFullYear()<1974?'Orbit before the Jupiter flyby':
+      nominal(x)?'Nominal period '+timeSpan(x.period):timeSpan(x.period)+' per orbit')
+  }
   if(cam.free)status=''
   if(b.mission&&!cam.free&&!cam.observer)text(el('measure'),size(b)+' · '+toDate(b.start).getUTCFullYear()+'–'+toDate(b.end).getUTCFullYear())
   else if(b.kind==='craft'&&!cam.free&&!cam.observer)text(el('measure'),size(b)+' · '+'December 2026 orbit')

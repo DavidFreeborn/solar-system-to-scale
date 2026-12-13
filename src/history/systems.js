@@ -10,7 +10,9 @@ const sky='#9ccdfa',gold='#f4ce8f',mint='#8ee0cc'
 const solarStroke={solar:true,name:'Sun’s orbit',color:'#ffbc53',width:2.35,opacity:.98}
 const meanStroke={solar:true,mean:true,color:'#73e4ff',width:1.8,opacity:1,dashed:true}
 const {cos,sin,hypot,atan2,sqrt,PI}=Math
-const period=[87.97,224.70,686.98,4332.59,10759.2]
+// JPL Planetary Physical Parameters, sidereal periods in Julian years.
+const sidereal=[.2408467,.61519726,1.8808476,11.862615,29.447498].map(y=>365.25*y)
+const earthPeriod=1.0000174*365.25
 const start=[147,246,169,213,320]
 const apogee=[190,55,115,161,233]
 const eccentric=[3,1.25,6,2.75,3+25/60]
@@ -28,14 +30,19 @@ const sex=(...digits)=>digits.reduceRight((r,n)=>n+r/60,0)
 // Almagest IV.3 and IX.3. The first two planetary entries are the
 // motions in anomaly. The other three are motions in longitude.
 export const almagest={
-  sun:sex(0,59,8,17,13,21,31),
+  sun:sex(0,59,8,17,13,12,31),
   moon:sex(13,10,34,58,33,30,30), lunarAnomaly:sex(13,3,53,56,17,51,59),
   mean:[sex(3,6,24,6,59,35,50),sex(0,36,59,25,53,11,28),
     sex(0,31,26,36,53,51,33),sex(0,4,59,14,26,46,31),sex(0,2,0,33,31,28,51)]
 }
 const sunAngle=t=>deg*(341+t*almagest.sun)
 const islamicSun=t=>341*deg+ibn(t).sun
-export const mercuryPhase=t=>PI+2*(islamicSun(t)-(190+t/21900)*deg)
+// Penchèvre, pp. 455, 476 and 483. Rates are degrees per 365-day
+// Persian year. Mercury and Venus use anomaly relative to the mean Sun.
+const ibnRate=[sex(1133,57,1),sex(225,1,48,41),sex(191,17,11),sex(30,20,33),sex(12,13,40)]
+const ibnApogee=[212,77,137,180,254].map(d=>sex(d,52))
+const ibnApsis=(i,t)=>deg*(ibnApogee[i]+t/(60*365))
+export const mercuryPhase=t=>PI+2*(islamicSun(t)-ibnApsis(0,t))
 const sign=(p,v)=>translated(p,resize(v,-1))
 
 // Intersection of the positive ray from q at angle a and the circle centred on c.
@@ -46,10 +53,11 @@ function ray(q,a,c,r){
 
 export function classicalPlanet(key,i,t){
   const l=key==='ibn'?islamicSun(t):sunAngle(t)
-  const p=deg*(start[i]+t*almagest.mean[i])+(i<2?l-341*deg:0)
-  const drift=key==='ptolemy'?100:60
-  const a=(apogee[i]+t/(365*drift))*deg, u=i<2?l:p, v=i<2?p:l
-  const e=eccentric[i], r=key==='ibn'&&i===0?22+46/60:epicycle[i], delta=u-a
+  const rate=key==='ibn'?ibnRate[i]/365:almagest.mean[i]
+  const p=deg*(start[i]+t*rate)+(i<2?l-341*deg:0)
+  const a=key==='ibn'?ibnApsis(i,t):(apogee[i]+t/(365*100))*deg
+  const u=i<2?l:p, v=i<2?p:l, delta=u-a
+  const e=eccentric[i], r=key==='ibn'&&i<2?[sex(22,46),sex(43,33)][i]:epicycle[i]
   let centre,carrier,equant,crank,first,second
   if(key==='ptolemy'){
     if(i===0){
@@ -390,7 +398,7 @@ function relative(s,key,t,exact){
   const cop=key==='copernicus',cap=key==='capella',nila=key==='nilakantha'
   const R=exact?1:cap?1.48:1.28
   const orbit=cop?annual(t,R):null
-  const L=cop?orbit.L:advance(t,nila?year:365.25,161)
+  const L=cop?orbit.L:advance(t,nila?year:earthPeriod,161)
   const correctedSun=nila?solarComparison(s,R,L,angle=>indianSun(angle,R)):null
   const meanSun=cop?orbit.centre:nila?correctedSun.mean:offset(O,R,L)
   const earth=cop?orbit.earth:O
@@ -433,7 +441,7 @@ function relative(s,key,t,exact){
     const g=s.group(name)
     let centre=cap&&i>=2?O:meanSun
     const a=(cop?copApsis[i]+t*copDrift[i]/365:apogee[i])*deg
-    const l=cop?(start[i]+t*(annualRate+parallax[i])/365)*deg:advance(t,period[i],start[i])
+    const l=cop?(start[i]+t*(annualRate+parallax[i])/365)*deg:advance(t,sidereal[i],start[i])
     const actual=cop?[.3763,.7193,10000/6580,10000/1916,10000/1090][i]:nila?scales[i]:[.3871,.7233,1.5237,5.2029,9.5367][i]
     const radius=exact?actual:(cap?[.46,.91,2.67,3.45,4.20]:display)[i]
     let position
@@ -515,10 +523,10 @@ function ellipses(s,t){
   names.forEach((name,i)=>{
     const e=[.2056,.00678,.0167,.0934,.0484,.0539][i]
     const a=[77.46,131.6,102.94,336.04,14.73,92.6][i]*deg
-    const P=[87.97,224.70,365.25,686.98,4332.59,10759.2][i]
+    const P=i===2?earthPeriod:sidereal[i<2?i:i-1]
     const r=s.actual?actual[i]:[.47,.86,1.2,1.83,2.76,3.57][i]
     const point=days=>{
-      const [x,y]=ellipse((days/P+[.3,.7,.5,0,.88,.39][i])*686.98,e)
+      const [x,y]=ellipse(days+[.3,.7,.5,0,.88,.39][i]*P,e,P)
       return [r*(x*cos(a)-y*sin(a)),r*(y*cos(a)+x*sin(a))]
     }
     const g=s.group(name)

@@ -1,5 +1,15 @@
-import {tracks} from './tracks.js'
+import {tracks as horizons} from './tracks.js'
+import {arcs} from './voyager-data.js'
 import {dynamicalDays} from './planets.js'
+
+// Both the flight line and the moving probe use these same encounter states.
+export const tracks={...horizons}
+for(const [id,visits] of Object.entries(arcs)){
+  for(const arc of visits){
+    const rows=tracks[id],a=arc[0][0],b=arc.at(-1)[0]
+    tracks[id]=[...rows.filter(r=>r[0]<a),...arc,...rows.filter(r=>r[0]>b)]
+  }
+}
 
 // Approximate deployed spans in metres. Dates are convenient points on each track.
 const catalogue=[

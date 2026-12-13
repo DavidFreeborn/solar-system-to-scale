@@ -79,7 +79,8 @@ export function earthMoonPosition(jd) {
 
 // Mean, equatorial, polar radii (km), nominal a (au), sidereal period (Julian
 // years), J2000 pole (degrees), meridian angle at 2000-01-01 12 UTC and rate
-// (degrees per day). Fixed pole and linear rate approximate the IAU model.
+// (degrees per day). These are catalogue values. The rendered orientation
+// uses the date-dependent rotation model in space.js.
 const primary = [
   ['Mercury', 2439.4, 2440.53, 2438.26, .38709927, .2408467, 281.0103, 61.4155, 329.6045, 6.1385108],
   ['Venus', 6051.8, 6051.8, 6051.8, .72333566, .61519726, 272.76, 67.16, 160.1989, -1.4813688],

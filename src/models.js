@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {readFacets} from './missionFacets.js'
 import {craftModel} from './craft.js'
-import {vector,frame,blockers,sun} from './space.js'
+import {vector,frame,blockers,sun,byId} from './space.js'
 import {minorModel} from './minor/index.js'
 import vert from './body.vert'
 import frag from './body.frag'
@@ -20,6 +20,9 @@ const globalMap=asSet('io europa ganymede callisto triton mercury')
 const exposed=asSet('sun venus jupiter saturn bennu phobos deimos ariel oberon titania miranda umbriel janus epimetheus prometheus')
 const radial=asSet('janus epimetheus prometheus phoebe')
 const heights=asSet('moon mars mercury')
+// These cylindrical maps place 0° at the left edge. SphereGeometry places
+// it halfway across. The Titan cloud layer has its own registration.
+export const offsetMaps=asSet('pluto iapetus dione enceladus tethys rhea titan')
 const maps={
   phoebe:'../detail/phoebe.webp',charon:'charon.webp',pluto:'pluto.webp',
   earth:'4k_earth_daymap.webp',moon:'4k_moon.webp',mars:'4k_mars.webp',
@@ -94,7 +97,8 @@ async function makeBody(b){
   const root=new T.Group()
   const axes=vector((b.eq||b.r)/b.r,(b.polar||b.r)/b.r,(b.mid||b.eq||b.r)/b.r)
   const u=uniforms({
-    shadeMap:null,shadeMatrix:new T.Matrix4(),shadeEnabled:false,
+    shadeMap:null,shadeMatrix:new T.Matrix4(),shadeEnabled:false,longitudeOffset:offsetMaps.has(id) ? .5 : 0,
+    sphericalDatum:id!=='mars',
     projectMap:radial.has(id),displace:0,sampleOrigin:id==='mercury'||['europa','ganymede','callisto','phoebe'].includes(id),axes, surface:map,pluto:id==='pluto',terrain:null,relief:0,neptune:id==='neptune',natural:false, mapped:!!map, clouds, cities, rings, eclipseRim:0,air:new T.Color(air[id]?.[0]??0),
     airDensity:air[id]?.[1]??0, rocky:g!==sphere, partialMap:partial.has(id),mapMidtone:midtone[id]||0, titan:id==='titan', earth:id==='earth', lunar:id==='moon', solar:b===sun,
     tint:new T.Color(minor?.tint??tint[id]??0xffffff),exposure:minor?.exposure||power[id]||1,
@@ -117,8 +121,8 @@ async function makeBody(b){
   for(const [inner,outer,opacity] of ranges[id]||[]){
     const band=new T.RingGeometry(inner/b.r,outer/b.r,512)
     band.rotateX(-Math.PI/2)
-    const params={...u,...uniforms({tint:new T.Color(id==='saturn'?0xe0cfb4:0xabb5c3),ringed:id==='saturn'&&inner===74658,opacity})}
-    const m=material(ringShader,params,{side:T.DoubleSide,transparent:true,depthWrite:false})
+    const params={...u,...uniforms({tint:new T.Color(id==='saturn'?0xe0cfb4:0xabb5c3),ringed:id==='saturn'&&inner===ranges.saturn[0][0],opacity})}
+    const m=material(ringShader,params,{defines:{RING:1},side:T.DoubleSide,transparent:true,depthWrite:false})
     m.forceSinglePass=true
     root.add(new T.Mesh(band,m))
   }
@@ -251,6 +255,8 @@ export function models(scene,invalidate,renderer){
       u.solarRadius.value=b===sun?0:Math.asin(sun.r/b.pos.length())
       u.pole.value.set(0,1,0).applyQuaternion(obj.quaternion)
       u.count.value=shadows.length
+      // A transit of Mercury or Venus cannot give the Moon an atmospheric rim.
+      u.lunar.value=b.id==='moon'&&shadows[0]?.r===byId.earth.r
       u.fill.value=fill?1:0
       shadows.forEach(({v,r},i)=>u.occluder.value[i].set(v.x/b.r,v.y/b.r,v.z/b.r,r/b.r))
     }

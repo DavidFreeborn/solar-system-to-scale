@@ -4,7 +4,7 @@ import {
   antikythera, deg, ellipse, ibn, layers, planetaryDial, tau, tusi
 } from '../src/history/geometry.js'
 import { models } from '../src/history/models.js'
-import { classicalPlanet, lunar, indian, sceneFor, annual, limits, planets, mercuryPhase } from '../src/history/systems.js'
+import { almagest, classicalPlanet, lunar, indian, sceneFor, annual, limits, planets, mercuryPhase } from '../src/history/systems.js'
 import { eudoxusPlanet, hippopede } from '../src/history/eudoxus.js'
 import { draw } from '../src/history/draw.js'
 
@@ -72,8 +72,16 @@ test('Al-Ṭūsī’s two rotations generate exact rectilinear motion',()=>{
   }
 })
 
+test('The solar motions agree with Ptolemy’s year and Roberts’s independent solar and apsidal rates',()=>{
+  close(almagest.sun,360/(365.25-1/300),.5/60**6)
+  // Roberts, pp. 429–431. The mean Sun moves relative to a line of
+  // apsides advancing one degree per 60 Egyptian years.
+  const relative=59/60+8/60**2+9/60**3+51/60**4+46/60**5+57/60**6
+  close(ibn(1).sun/deg,relative+1/(60*365),.25/60**3)
+})
+
 test('Ibn al-Shāṭir’s two lunar radii subtract at syzygy and add at quadrature',()=>{
-  const quarter=180/(24+22/60+53/3600+52/216000+3/12960000)
+  const quarter=180/(24+22/60+53/3600+23/216000)
   for(let n=0;n<18;n++){
     const {carrier,second,moon}=ibn(quarter*n)
     close(distance(carrier),60)
@@ -143,6 +151,8 @@ test('Copernicus gives Earth identical positions with two epicycles or a moving 
     assert.equal(detail.rings.filter(r=>r.epicycle).length,2)
   }
   close(distance(annual(0).centre),.0323,.0001)
+  // De revolutionibus III.22 gives the resulting true solar apogee.
+  close((azimuth(annual(0).centre)+Math.PI)/deg,69+25/60,1/60)
 })
 
 test('Copernicus’s Venus uses his revised 246, 104 and 7193. Outer epicycles turn twice in the fixed frame',()=>{
@@ -196,6 +206,34 @@ test('Kepler’s two 60-day sectors have equal areas for either eccentricity',()
         area+=(x*v-y*u)/2
       }
       close(area,Math.PI*Math.sqrt(1-e*e)*60/686.98,.000001)
+    }
+  }
+})
+
+test('Each displayed Kepler orbit closes after its sidereal period and the shaded sectors sweep equal areas',()=>{
+  // JPL sidereal periods in years, with rounded J2000 semimajor axes and eccentricities.
+  const data=[
+    ['Mercury',.2408467,.3871,.2056],['Venus',.61519726,.7233,.00678],
+    ['Earth',1.0000174,1,.0167],['Mars',1.8808476,1.5237,.0934],
+    ['Jupiter',11.862615,5.2029,.0484],['Saturn',29.447498,9.5367,.0539]
+  ]
+  for(const [name,years,a,e] of data){
+    const period=365.25*years
+    const fraction=name==='Mars'?60/period:.1
+    const now=view('ellipse',24,'Orbit ratios',true)
+    close(distance(body(now,name),body(view('ellipse',24+period,'Orbit ratios'),name)),0)
+    const sectors=view('ellipse',24,name,true).paths.filter(p=>p.fill)
+    assert.equal(sectors.length,2)
+    for(const {points} of sectors){
+      let twiceArea=0
+      for(let i=1;i<points.length;i++){
+        const [x,y]=points[i-1], [u,v]=points[i]
+        twiceArea+=x*v-y*u
+      }
+      const compact=distance(body(view('ellipse',24,name),name))/distance(body(now,name))
+      const orbitArea=Math.PI*(a*compact)**2*Math.sqrt(1-e*e)
+      // The display joins 48 straight chords along the curved boundary.
+      close(twiceArea/(2*orbitArea),fraction,1e-5)
     }
   }
 })
@@ -264,6 +302,21 @@ test('Ibn al-Shāṭir combines three epicycles and adds a straight-line correct
   }
 })
 
+test('Ibn al-Shāṭir’s planets use the radii, apogees and annual rates in Penchèvre’s edition',()=>{
+  const rates=[1133+57/60+1/3600,225+1/60+48/3600+41/216000,191+17/60+11/3600,30+20/60+33/3600,12+13/60+40/3600]
+  for(let i=0;i<5;i++){
+    const start=classicalPlanet('ibn',i,0),end=classicalPlanet('ibn',i,365)
+    const longitude=m=>i<2?m.v-m.u:m.u
+    close((longitude(end)-longitude(start))/deg,rates[i])
+    for(const [year,m] of [start,end].entries()){
+      const a=([212,77,137,180,254][i]+(52+year)/60)*deg
+      equalDirection(azimuth(m.second,m.first),a)
+      equalDirection(azimuth(m.carrier,m.second),2*m.u-a+(i===0?0:Math.PI))
+      close(distance(m.base,m.carrier),[22+46/60,43+33/60,39.5,11.5,6.5][i])
+    }
+  }
+})
+
 test('All five Indian correction radii track the changing planetary distance',()=>{
   for(let i=0;i<5;i++)for(let t=0;t<500;t+=13){
     const {mean,corrected,K,q}=indian(t,i)
@@ -288,6 +341,21 @@ test('The two inner spheres of Eudoxus generate a spherical figure eight on fixe
     assert.ok(stars.noSky)
     for(const b of stars.bodies)close(Math.hypot(...b.position),Math.hypot(...body(still,b.name)))
     if(Number.isInteger(d))for(const b of stars.bodies)close(distance(b.position,body(still,b.name)),0)
+  }
+})
+
+test('Eudoxus’s selected reconstruction misses the reversal of Venus and repeats Mars’s reversal in 260 days',()=>{
+  for(const [i,days] of [110,570,260,390,390].entries()){
+    const longitude=t=>azimuth(eudoxusPlanet(i,t).position)
+    const backwards=t=>Math.sin(longitude(t+1)-longitude(t))<0
+    assert.equal(eudoxusPlanet(i,0).cycle,days)
+    let starts=0
+    for(let t=0;t<days;t++){
+      if(backwards(t)&&!backwards(t-1))starts++
+      assert.equal(backwards(t),backwards(t+days))
+      if(i===1)assert.ok(!backwards(t))
+    }
+    assert.equal(starts,i===1?0:1)
   }
 })
 

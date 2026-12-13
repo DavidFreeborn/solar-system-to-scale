@@ -29,7 +29,8 @@ export function tusi(a) {
 export function ibn(days) {
   const longitude = deg * sex(13,10,35,1,13) * days
   const anomaly = deg * sex(13,3,53,46,18) * days
-  const twice = deg * sex(24,22,53,52,3) * days
+  // Roberts, p. 431, gives twice the mean elongation to three places.
+  const twice = deg * sex(24,22,53,23) * days
   const carrier = offset(origin,60,longitude)
   const second = offset(carrier,sex(6,35),longitude-anomaly)
   const moon = offset(second,sex(1,25),longitude-anomaly + Math.PI + twice)
@@ -55,8 +56,8 @@ export function planetaryDial(days) {
   return [{name:'Moon',longitude:moon},...rings]
 }
 
-export function ellipse(days,e=.0934) {
-  const mean = angle(days,686.98)
+export function ellipse(days,e=.0934,period=686.98) {
+  const mean = angle(days,period)
   let E = mean
   for (let i=0; i<8; i++) E -= (E-e*Math.sin(E)-mean)/(1-e*Math.cos(E))
   return [Math.cos(E)-e,Math.sqrt(1-e*e)*Math.sin(E)]

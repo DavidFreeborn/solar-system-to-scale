@@ -51,6 +51,13 @@ export const moons = catalogue.map(([target, name, r, a, period]) => ({
 }))
 const lookup = new Map(moons.map(body => [body.id, body]))
 
+// The fitted interval is slightly shorter than the source kernel. Compare
+// with the actual endpoint used below, even for dates close to the join.
+const sat415Extent = 18265
+const sat415 = new Set([610, 611, 615, 616, 617, 618])
+export const isSat415 = b => b?.parent === 'saturn' && sat415.has(b.target)
+export const extrapolatedMoon = (b,jd) => isSat415(b) && Math.abs(dynamicalDays(jd)) > sat415Extent
+
 // A cubic spline represents the gradual changes in orbital phase of some
 // satellites. Each stored unit is one billionth of a dynamical day.
 function spline(values, t, extent) {
@@ -66,10 +73,10 @@ function spline(values, t, extent) {
 function timingOffset(target, t) {
   const values = timing[target]
   if (!values) return 0
-  if (target < 610 || target > 618) return spline(values, t, 36980)
+  if (!sat415.has(target)) return spline(values, t, 36980)
   // SAT415 only covers 1950–2050. Outside it, repeat the slow modulation
   // over about twelve Janus–Epimetheus cycles, matching phase at the join.
-  const extent = 18265
+  const extent = sat415Extent
   if (Math.abs(t) <= extent) return spline(values, t, extent)
   const edge = Math.sign(t) * extent, shift = t < 0 ? -35105 : 35091.5
   return spline(values, edge, extent) + spline(values, t - shift, extent)

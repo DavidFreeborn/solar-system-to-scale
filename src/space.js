@@ -1,11 +1,14 @@
 import {Vector3, Matrix4, Quaternion} from 'three'
 import {planets, planetPosition, dynamicalDays} from './planets.js'
+import {ObserverVector,Observer,RotateVector,Rotation_EQJ_ECL,RotationAxis,AstroTime} from './planet-data/astronomy.js'
 import {moons, moonPosition, barycentricOffset} from './moons.js'
 import {craft, craftPosition} from './craft.js'
 
 import {missions,available,probePosition} from './missions.js'
 import {minors,minorPosition} from './minor/index.js'
 const extra=new Set(minors.map(b=>b.id))
+const lightDay=299792.458*86400
+const ecliptic=Rotation_EQJ_ECL()
 export const AU = 149597870.7
 export const sun = {id:'sun', name:'Sun', r:695700, ra:286.13, dec:63.87, w0:84.176, wRate:14.1844, kind:'star'}
 export const all = [sun, ...planets, ...minors, ...missions, ...moons.map(m=>({...m,kind:'moon'})), ...craft.map(c=>({...c,kind:'craft',start:c.epochJD-3,end:c.epochJD+3}))]
@@ -28,6 +31,7 @@ export function relative(b,jd) {
 export function locate(jd) {
   for(const b of all){
     b.emission=jd
+    b.apparent=false
     b.missing=!available(b,jd)
     b.rel=relative(b,jd)
     if(b.parent==='sun') b.rel.add(vector(...barycentricOffset(b.id,jd)))
@@ -40,7 +44,7 @@ export function pole(ra,dec) {
   const a=ra*DEG,d=dec*DEG
   return vector(Math.cos(a)*Math.cos(d),Math.sin(a)*Math.cos(d),Math.sin(d)).applyAxisAngle(vector(1),-23.439291111*DEG)
 }
-const spin={hyperion:13,phoebe:9.2735/24,nix:1.829,hydra:0.4295}
+const spin={hyperion:13,nix:1.829,hydra:0.4295}
 // Apparent directions for an observer. Hold the observer at reception time.
 // Iterate the flight time from the emission position in the heliocentric frame.
 export function positionAt(b,jd){
@@ -53,11 +57,12 @@ export function lightTime(from,jd){
     if(from===b||from.host===b||b.missing||b===sun)continue
     let t=jd
     for(let i=0;i<2;i++){
-      t=jd-b.pos.distanceTo(from.pos)/25902068371.2
+      t=jd-b.pos.distanceTo(from.pos)/lightDay
       b.pos=positionAt(b,t)
     }
     b.missing=!available(b,t)
     b.emission=t
+    b.apparent=true
     if(b.parent!=='sun')b.rel=relative(b,t)
   }
 }
@@ -67,9 +72,29 @@ export function frame(b,jd) {
     // Keep the display orientation stable across gaps and end points.
     prime=b.rel.clone().normalize().negate()
     axis=prime.clone().cross(north).normalize()
+  }else if(b.id==='earth'){
+    // Use the same equator of date and Greenwich direction as the eclipse sites.
+    const direction=lat=>{
+      const p=RotateVector(ecliptic,ObserverVector(jd-2451545,new Observer(lat,0,0),false))
+      return vector(p.x,p.y,p.z).normalize()
+    }
+    axis=direction(90)
+    prime=direction(0)
+  }else if(b.id==='moon'||b.kind==='planet'||b.id==='pluto'||b===sun){
+    // The IAU pole and meridian are independent of the Earth–Moon sightline.
+    // Evaluate the rotation series in dynamical days. Pole RA is in hours.
+    const {ra,dec,spin}=RotationAxis(b.name,AstroTime.FromTerrestrialTime(dynamicalDays(jd)))
+    axis=pole(15*ra,dec)
+    prime=pole(15*ra+90,0).applyAxisAngle(axis,DEG*(spin%360))
+  }else if(b.id==='phoebe'){
+    // PCK00011, BODY609. Use the measured spin pole, independent of orbital motion.
+    axis=pole(356.90,77.80)
+    prime=pole(446.90,0).applyAxisAngle(axis,DEG*((178.58+931.639*dynamicalDays(jd))%360))
   }else if(b.kind==='moon'||b.kind==='craft'){
     prime=b.rel.clone().normalize().negate()
     axis=b.rel.clone().cross(relative(b,jd+b.period*.001)).normalize()
+    // Triton orbits retrograde. The Voyager map uses geographic north.
+    if(b.id==='triton')axis.negate()
     if(spin[b.id])prime.applyAxisAngle(axis,2*Math.PI*((jd-2451545)*(1/spin[b.id]-1/b.period)%1))
   }else{
     axis=pole(b.ra??0,b.dec??90)
@@ -95,7 +120,17 @@ export function blockers(b) {
   const list=[]
   for(const c of all){
     if(c===b||c===sun||c.kind==='craft')continue
-    const v=c.pos.clone().sub(b.pos), t=v.dot(light)
+    const v=c.pos.clone().sub(b.pos)
+    let t=v.dot(light)
+    if(b.apparent){
+      // A blocker is seen from the illuminated body at an earlier time
+      // than the light leaves its surface. Re-solve only near the ray.
+      const allowance=v.length()*.001
+      if(t < -allowance||t>distance+allowance)continue
+      if(v.clone().addScaledVector(light,-t).length()>c.r+Math.max(0,t)*sun.r/distance+(b.eq||b.r)*1.3+allowance)continue
+      for(let i=0;i<2;i++)v.copy(positionAt(c,b.emission-v.length()/lightDay)).sub(b.pos)
+      t=v.dot(light)
+    }
     if(t<=0||t>=distance)continue
     const gap=v.clone().addScaledVector(light,-t).length()
     const penumbra=c.r+t*sun.r/distance

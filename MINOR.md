@@ -2,6 +2,10 @@
 
 In September 1974 Comet Wild 2 passed about a million kilometres from Jupiter. Before the encounter it stayed beyond Mars. Afterwards its orbit brought it into the inner Solar System. The [JPL Horizons trajectory](https://ssd.jpl.nasa.gov/horizons/) reproduces this change. A single ellipse would miss it. [NASA’s account of the encounter](https://science.nasa.gov/solar-system/comets/81p-wild/) explains how the new orbit made the Stardust visit possible.
 
+In [Wild 2’s orbit view](https://davidfreeborn.github.io/solar-system-to-scale/#wild-orbit), compare 1900, September 1974 and 2026. The early orbit took the comet about 22 astronomical units from the Sun at its most distant point. The later orbit reaches about 5.3. The view adjusts to the change in orbital size and preserves the zoom factor you choose.
+
+Near Jupiter the comet briefly moved fast enough that a calculation including only the Sun’s gravity would predict escape. Jupiter continued to pull on it throughout the encounter. For dates in 1974 the [guide](src/paths.js) therefore traces an open section of the Horizons trajectory from 1 January 1970 to 1 January 1981. The middle vertex marks the displayed instant. The [tests](test/astrometry.test.mjs) check the two endpoints, the current position and the framing on a wide and a narrow screen.
+
 ## The faint points on the map
 
 The [JPL Small-Body Database](https://ssd-api.jpl.nasa.gov/doc/sbdb_query.html) supplies the orbits of **17,787** additional objects. Each point represents a distinct catalogue entry. The points use a neutral tone until you select **Colour by population** in Layers. Amber then marks the main belt. Green marks two groups of asteroids called Trojans that move around the Sun ahead of and behind Jupiter. Blue marks bodies with orbits beyond Neptune. The points are map symbols. Their sizes and colours encode neither size nor observed brightness.

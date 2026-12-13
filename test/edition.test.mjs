@@ -3,7 +3,7 @@ import test from 'node:test'
 import {all,byId,sun,locate,lightTime,toJD,frame,blockers,vector} from '../src/space.js'
 import {barycentricOffset} from '../src/moons.js'
 import {missions,probePosition,available} from '../src/missions.js'
-import {tracks} from '../src/tracks.js'
+import {tracks} from '../src/missions.js'
 import {moments} from '../src/events.js'
 const at=iso=>toJD(Date.parse(iso+'Z'))
 

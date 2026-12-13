@@ -10,6 +10,8 @@ The visualiser uses one kilometre scale for body dimensions and separations. A m
 
 The clock accepts a Julian date, a continuous day count, in Coordinated Universal Time (UTC). JPL’s trajectories use Barycentric Dynamical Time (TDB). The conversion uses [JPL’s leap-second kernel](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/lsk/naif0012.tls), including its periodic correction. The clock skips the inserted second itself. It assumes the last recorded offset continues into the future. Before 1972 the model approximates Universal Time using the Espenak–Meeus estimate for the difference between terrestrial time and Earth’s rotation time.
 
+The orbit guides estimate velocity from positions just before and after the displayed instant. An inserted leap second can make one of the two intervals longer than the other. The calculation uses the actual intervals in dynamical time and weights the two velocity estimates accordingly. The three Earth satellites use their orbital model’s UTC clock.
+
 ## Planets, Pluto and the Moon
 
 NASA/JPL’s [DE440s planetary and lunar ephemeris](https://ssd.jpl.nasa.gov/planets/eph_export.html) supplies the Sun, Mercury, Venus and the centres of mass of the other planetary systems, including Pluto’s. An ephemeris tabulates positions over time. The original file also gives separate offsets for Earth and the Moon. The visualiser recovers Earth’s displacement from the Earth–Moon centre of mass using the Earth-to-Moon mass ratio of 81.30056822149722 in this solution. For Mars through Pluto, [the moon module](MOONS.md) supplies the offsets from each system’s centre of mass to its planet. The closed guides use the planet’s current position and a velocity estimated from the ephemeris. For Mars through Pluto that velocity follows the system centre.
@@ -44,7 +46,9 @@ Bennu’s published trajectory begins on 2 January 1900 TDB. The first day of th
 
 ## Size and rotation
 
-The [JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html), [planetary constants kernel](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc) and [planetary elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) supply radii, poles, rates of rotation and nominal orbital sizes and periods. Planet models use equatorial and polar radii. Gas and ice giants have conventional reference surfaces. Rotation follows a fixed pole and mean angular rate with the main periodic corrections evaluated at J2000. Local weather, polar motion, precession and precise map registration fall outside this treatment.
+The [JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html), [planetary constants kernel](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/pck/pck00011.tpc) and [planetary elements](https://ssd.jpl.nasa.gov/planets/approx_pos.html) supply radii, poles, rates of rotation and nominal orbital sizes and periods. Planet models use equatorial and polar radii. Gas and ice giants have conventional reference surfaces.
+
+[The renderer](src/space.js) uses the [International Astronomical Union’s rotation models](https://doi.org/10.1007/s10569-017-9805-5) as implemented by Astronomy Engine for the Sun, Moon, Pluto and the seven planets other than Earth. It evaluates the pole and prime meridian for the displayed time or, in views with light travel time, the time of emission. Earth uses the same directions for its north pole and the Greenwich meridian as the [eclipse sites](ECLIPSES.md). This includes precession and nutation, the slow change in the direction of the pole and the smaller oscillations superimposed on it. The model treats UTC as an approximation to Earth’s rotation time. Local weather, polar motion and precise registration of surface maps remain outside its scope.
 
 * Ceres uses axes from the Small-Body Database. Vesta uses a rounded 525 km mean diameter.
 * Bennu’s catalogue diameter of 489.34 m comes from the [OSIRIS-REx volume](https://ntrs.nasa.gov/citations/20210011482) of 0.061354 cubic kilometres. The surface preserves the dimensions and body-fixed origin of the [OLA v21 laser altimeter model](https://naif.jpl.nasa.gov/pub/naif/ORX/kernels/dsk/bennu_g_03250mm_alt_obj_0000n00000_v021.bds) by Olivier Barnouin and the OSIRIS-REx Altimetry Working Group. Its 196,608 triangular facets enclose 0.061311 cubic kilometres at this resolution. The mesh spans 567.46 × 545.77 × 498.59 m along the mission’s X, Y and Z axes. The map uses east longitude, with zero at the centre and north at the top.
@@ -57,7 +61,17 @@ The [JPL physical parameters](https://ssd.jpl.nasa.gov/planets/phys_par.html), [
 
 To rebuild Bennu’s mesh, download the linked OLA kernel and run `python tools/pack-bennu.py path/to/kernel.bds` with NumPy and SciPy. The converter checks the kernel digest, closed surface, dimensions, winding and volume. It retains all plates, welds coincident tile borders and splits the texture seam. Surface normals and a local shading estimate come from the mesh.
 
-Run `node --test test/planets.test.mjs` from the visualiser folder. The shipped data need no runtime downloads. To regenerate them from the original inputs, use Python 3 with NumPy and the [DE440s file](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp). The converter checks the [published MD5 digest](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/aa_checksums.txt).
+Run `node --test test/planets.test.mjs test/astrometry.test.mjs` from the visualiser folder. The shipped data need no runtime downloads. To regenerate them from the original inputs, use Python 3 with NumPy and the [DE440s file](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/de440s.bsp). The converter checks the [published MD5 digest](https://naif.jpl.nasa.gov/pub/naif/generic_kernels/spk/planets/aa_checksums.txt).
+
+An [independent check](test/astrometry.test.mjs) compares five vectors from [JPL Horizons](https://ssd-api.jpl.nasa.gov/doc/horizons.html) at 00:00 TDB on 13 December 2026 (`TLIST=2461387.5`). The query settings follow the next paragraph, with the target and centre identifiers in the test. The differences at this one instant include any differences between the ephemerides themselves.
+
+| Target | Centre | Horizons solution | Difference (km) |
+| --- | --- | --- | ---: |
+| Earth | Sun | DE441 | 0.067 |
+| Moon | Earth | DE441 | 0.055 |
+| Ceres | Sun | JPL 48 | 0.021 |
+| Pan | Saturn | SAT415 | 0.590 |
+| Pluto | Pluto system barycentre | PLU060 | 0.005 |
 
 The [Horizons API](https://ssd-api.jpl.nasa.gov/doc/horizons.html) snapshot uses text format with `EPHEM_TYPE=VECTORS`, `CENTER='500@10'`, `OUT_UNITS=KM-S`, `REF_PLANE=ECLIPTIC`, `VEC_TABLE=1`, `VEC_CORR=NONE` and `CSV_FORMAT=YES`. The first four fields of each entry in [small.py](src/planet-data/small.py) give the command, first and last Julian dates in TDB and step in days. Save each response as `<id>.txt`. The additional Bennu series, `bennu-end-verify.txt`, spans JD 2488069.5 to 2488389.5 at four-day intervals.
 
